@@ -12,6 +12,10 @@ permissions:
   contents: read
   packages: write
 
+env:
+  SERVICE_NAME: program-temple
+  SERVER_PORT: 8084
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -67,7 +71,7 @@ jobs:
               --env-file "$ENV_FILE" \
               -e SPRING_PROFILES_ACTIVE=aws \
               -e JAVA_TOOL_OPTIONS="-Xmx384m" \
-              -p 127.0.0.1:8081:8081 \
+              -p 127.0.0.1:8084:8084 \
               "${{ env.IMAGE }}"
 
             # 이 레포에서 만든 오래된 이미지만 정리 (24시간 이상, 안 쓰는 것)
@@ -77,7 +81,7 @@ jobs:
 
             # 배포 확인: 최대 120초 동안 5초마다 헬스체크 (DB 연결이 안 되면 DOWN이라 실패)
             for i in $(seq 1 24); do
-              if curl -fsS -o /dev/null http://127.0.0.1:8081/actuator/health; then
+              if curl -fsS -o /dev/null http://127.0.0.1:8084/actuator/health; then
                 echo "program-temple is up"
                 exit 0
               fi
