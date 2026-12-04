@@ -28,7 +28,11 @@ public enum TempleErrorCode implements ErrorCode {
 	APPROVAL_REQUEST_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 처리된 신청입니다."),
 	OPERATOR_ALREADY_APPROVED(HttpStatus.CONFLICT, "이미 사업자 승인을 받은 계정입니다."),
 	BUSINESS_ALREADY_APPROVED(HttpStatus.CONFLICT, "이미 승인된 사업자 정보입니다."),
-	BUSINESS_NOT_APPROVED(HttpStatus.FORBIDDEN, "사업자 승인 후 사찰을 등록할 수 있습니다.");
+	BUSINESS_NOT_APPROVED(HttpStatus.FORBIDDEN, "사업자 승인 후 사찰을 등록할 수 있습니다."),
+
+	// 스탬프 도안
+	STAMP_DESIGN_NOT_FOUND(HttpStatus.NOT_FOUND, "등록된 스탬프 도안이 없습니다."),
+	STAMP_DESIGN_MEDIA_ALREADY_USED(HttpStatus.CONFLICT, "이미 도안으로 쓰인 이미지입니다.");
 
 	private final HttpStatus status;
 	private final String message;

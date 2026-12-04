@@ -23,6 +23,12 @@ public class TempleReader {
 			.orElseThrow(() -> new BusinessException(TempleErrorCode.TEMPLE_NOT_FOUND));
 	}
 
+	// 자식 행을 바꾸기 전에 사찰 행을 잠근다
+	public Temple getTempleForUpdate(UUID templeUuid) {
+		return templeRepository.findForUpdateByUuid(templeUuid.toString())
+			.orElseThrow(() -> new BusinessException(TempleErrorCode.TEMPLE_NOT_FOUND));
+	}
+
 	// 비노출 상태면 안내 문구용 코드(TEMPLE_NOT_VISIBLE)를 던진다 (TD-06 A)
 	public Temple getPublicTemple(UUID templeUuid) {
 		Temple temple = getTemple(templeUuid);

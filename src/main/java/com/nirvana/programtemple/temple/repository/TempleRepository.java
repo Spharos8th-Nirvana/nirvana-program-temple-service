@@ -6,16 +6,25 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 
+import jakarta.persistence.LockModeType;
+
 // 삭제된 사찰(deletedAt)은 엔티티의 @SQLRestriction 으로 모든 조회에서 빠진다
 public interface TempleRepository extends JpaRepository<Temple, Long> {
 
 	Optional<Temple> findByUuid(String uuid);
+
+	// 같은 사찰의 자식 행(도안 버전 등)을 동시에 바꾸지 못하도록 사찰 행을 잠그고 읽는다
+	// 💡 비관적 락 (SELECT FOR UPDATE)
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("SELECT t FROM Temple t WHERE t.uuid = :uuid")
+	Optional<Temple> findForUpdateByUuid(@Param("uuid") String uuid);
 
 	@Query("""
 		SELECT t FROM Temple t
