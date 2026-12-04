@@ -36,8 +36,8 @@ class TempleControllerWebTest {
 	private static final String TEMPLES = "/api/v1/temples";
 	private static final String VALID_BODY = """
 		{"name":"테스트 사찰","region":"11","postalCode":"00000","address":"테스트 주소",
-		 "contactNumber":"000-0000-0000","businessVerificationUuid":"%s"}
-		""".formatted(UUID.randomUUID());
+		 "contactNumber":"000-0000-0000"}
+		""";
 
 	private final TempleCommandService commandService = mock(TempleCommandService.class);
 	private final TempleQueryService queryService = mock(TempleQueryService.class);
@@ -61,22 +61,6 @@ class TempleControllerWebTest {
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.success").value(false))
 			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
-	}
-
-	@Test
-	void createTemple_withBothBusinessSources_returns400() throws Exception {
-		String body = """
-			{"name":"테스트 사찰","region":"11","postalCode":"00000","address":"테스트 주소",
-			 "contactNumber":"000-0000-0000","businessVerificationUuid":"%s","businessApprovalRequestUuid":"%s"}
-			""".formatted(UUID.randomUUID(), UUID.randomUUID());
-
-		mockMvc.perform(post(TEMPLES)
-				.header(GatewayHeaders.USER_ID, UUID.randomUUID())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(body))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
-			.andExpect(jsonPath("$.error.details[0].field").value("singleBusinessSource"));
 	}
 
 	@Test

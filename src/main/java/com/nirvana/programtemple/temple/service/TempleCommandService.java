@@ -31,13 +31,16 @@ public class TempleCommandService {
 	private final TempleReader templeReader;
 	private final RegionValidator regionValidator;
 	private final TempleUsageValidator usageValidator;
+	private final BusinessApprovalReader approvalReader;
 
 	@TempleTransactional
 	public TempleDetailResponse createTemple(CreateTempleRequest request, UUID operatorUuid) {
 		regionValidator.validateUsable(request.region());
-		validateBusinessSourceUnused(request.businessSourceUuid());
+		// 사업자 승인을 받은 운영자만 등록한다. 승인 신청 1건당 사찰 1곳
+		String approvalRequestUuid = approvalReader.getApprovedOf(operatorUuid).getUuid();
+		validateBusinessSourceUnused(approvalRequestUuid);
 
-		Temple temple = templeRepository.save(request.toEntity(operatorUuid.toString()));
+		Temple temple = templeRepository.save(request.toEntity(operatorUuid.toString(), approvalRequestUuid));
 		statusHistoryRepository.save(
 			TempleStatusHistory.byOwner(temple.getId(), null, temple.getStatus(), operatorUuid.toString()));
 		return TempleDetailResponse.from(temple);
