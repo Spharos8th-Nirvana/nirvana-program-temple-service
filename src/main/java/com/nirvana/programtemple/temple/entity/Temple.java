@@ -75,6 +75,7 @@ public class Temple {
 
 	private Integer maxConcurrentCapacity;
 
+	// 1차 자동 검증을 하지 않아 지금은 항상 null 이다. 사업자 정보는 businessApprovalRequestUuid 로만 연결한다 (12/03 결정)
 	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
 	private String businessVerificationUuid;
 

@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,8 @@ import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
 import com.nirvana.programtemple.temple.dto.request.UpdateTempleRequest;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
+import com.nirvana.programtemple.temple.entity.BusinessApprovalRequest;
+import com.nirvana.programtemple.temple.entity.RegistrationType;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.entity.TempleStatusHistory;
@@ -52,11 +55,15 @@ class TempleCommandServiceTest {
 	@Mock
 	private TempleUsageValidator usageValidator;
 
+	@Mock
+	private BusinessApprovalReader approvalReader;
+
 	@InjectMocks
 	private TempleCommandService templeCommandService;
 
 	@Test
 	void createTemple_startsAsPreparingAndRecordsHistory() {
+		given(approvalReader.getApprovedOf(OPERATOR_UUID)).willReturn(approvedRequest());
 		given(templeRepository.countByBusinessSourceUuid(anyString())).willReturn(0L);
 		given(templeRepository.save(any(Temple.class))).willAnswer(invocation -> persisted(invocation.getArgument(0)));
 
@@ -79,6 +86,7 @@ class TempleCommandServiceTest {
 
 	@Test
 	void createTemple_rejectsAlreadyUsedBusinessSource() {
+		given(approvalReader.getApprovedOf(OPERATOR_UUID)).willReturn(approvedRequest());
 		given(templeRepository.countByBusinessSourceUuid(anyString())).willReturn(1L);
 
 		assertErrorCode(() -> templeCommandService.createTemple(createRequest(), OPERATOR_UUID),
@@ -163,13 +171,36 @@ class TempleCommandServiceTest {
 		assertThat(temple.getDeletedAt()).isNull();
 	}
 
+	@Test
+	void createTemple_rejectsOperatorWithoutApproval() {
+		willThrow(new BusinessException(TempleErrorCode.BUSINESS_NOT_APPROVED))
+			.given(approvalReader).getApprovedOf(OPERATOR_UUID);
+
+		assertErrorCode(() -> templeCommandService.createTemple(createRequest(), OPERATOR_UUID),
+			TempleErrorCode.BUSINESS_NOT_APPROVED);
+		verify(templeRepository, never()).save(any());
+	}
+
+	private static BusinessApprovalRequest approvedRequest() {
+		BusinessApprovalRequest request = BusinessApprovalRequest.builder()
+			.operatorUuid(OPERATOR_UUID.toString())
+			.registrationType(RegistrationType.BUSINESS)
+			.registrationNumber("1234567890")
+			.businessName("테스트 사찰")
+			.representativeName("홍길동")
+			.openingDate(LocalDate.of(2020, 1, 1))
+			.build();
+		request.approve(UUID.randomUUID().toString());
+		return request;
+	}
+
 	private static CreateTempleRequest createRequest() {
 		return new CreateTempleRequest("테스트 사찰", REGION_SEOUL, "00000", "테스트 주소", null, null, null,
-			"000-0000-0000", null, null, null, UUID.randomUUID(), null);
+			"000-0000-0000", null, null, null);
 	}
 
 	private static Temple existingTemple() {
-		return persisted(createRequest().toEntity(OPERATOR_UUID.toString()));
+		return persisted(createRequest().toEntity(OPERATOR_UUID.toString(), UUID.randomUUID().toString()));
 	}
 
 	private static Temple persisted(Temple temple) {
