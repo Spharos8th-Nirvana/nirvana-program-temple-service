@@ -1,4 +1,4 @@
-package com.nirvana.programtemple.temple.dto;
+package com.nirvana.programtemple.temple.dto.response;
 
 import com.nirvana.programtemple.temple.entity.Region;
 

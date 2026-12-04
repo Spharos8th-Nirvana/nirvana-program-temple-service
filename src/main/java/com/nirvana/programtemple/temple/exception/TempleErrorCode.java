@@ -1,0 +1,32 @@
+package com.nirvana.programtemple.temple.exception;
+
+import org.springframework.http.HttpStatus;
+
+import com.nirvana.programtemple.common.exception.ErrorCode;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum TempleErrorCode implements ErrorCode {
+
+	TEMPLE_NOT_FOUND(HttpStatus.NOT_FOUND, "사찰을 찾을 수 없습니다."),
+	// 비노출 사찰(PREPARING·CLOSED) 상세. 프론트가 이 코드로 안내 문구를 보여 준다 (TD-06 A)
+	// [논의 필요] 404 + 전용 코드로 충분한지, 사찰 이름 등 일부 정보도 내려야 하는지 (프론트)
+	TEMPLE_NOT_VISIBLE(HttpStatus.NOT_FOUND, "현재 공개되지 않은 사찰입니다."),
+	INVALID_REGION(HttpStatus.BAD_REQUEST, "사용할 수 없는 지역 코드입니다."),
+	TEMPLE_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 사찰이 등록된 사업자 정보입니다."),
+	INVALID_TEMPLE_STATUS_TRANSITION(HttpStatus.CONFLICT, "지금 상태에서는 요청한 상태로 바꿀 수 없습니다."),
+	TEMPLE_HAS_ON_SALE_PROGRAMS(HttpStatus.CONFLICT, "판매 중인 프로그램이 있어 일시 중단할 수 없습니다."),
+	TEMPLE_HAS_ACTIVE_BOOKINGS(HttpStatus.CONFLICT, "결제 대기 또는 확정된 예약이 있습니다."),
+	TEMPLE_HAS_PROGRAMS(HttpStatus.CONFLICT, "프로그램이 남아 있는 사찰은 삭제할 수 없습니다.");
+
+	private final HttpStatus status;
+	private final String message;
+
+	@Override
+	public String getCode() {
+		return name();
+	}
+}

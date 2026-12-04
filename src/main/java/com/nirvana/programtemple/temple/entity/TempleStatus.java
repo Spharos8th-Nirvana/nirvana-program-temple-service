@@ -1,0 +1,40 @@
+package com.nirvana.programtemple.temple.entity;
+
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.Set;
+
+// 사찰 운영 상태와 전이 규칙 (도메인별_확정_정책 Temple 운영 상태, 12/02 반영)
+public enum TempleStatus {
+	PREPARING,
+	ACTIVE,
+	INACTIVE,
+	CLOSED;
+
+	// 일반 사용자에게 보이는 상태. 일시 중단(INACTIVE) 사찰도 목록에는 보인다 (12/01 수연 결정)
+	public static final Set<TempleStatus> PUBLIC_STATUSES =
+		Collections.unmodifiableSet(EnumSet.of(ACTIVE, INACTIVE));
+
+	public static final Set<TempleStatus> ALL_STATUSES =
+		Collections.unmodifiableSet(EnumSet.allOf(TempleStatus.class));
+
+	// INACTIVE → ACTIVE 재개는 조건 없음 (BK-51). CLOSED 는 되돌릴 수 없다 (TD-03 A)
+	// [임의] 정책에 없는 PREPARING 관련 전이: PREPARING → ACTIVE·CLOSED 만 허용하고, PREPARING 으로 되돌리기는 막는다
+	public boolean canChangeTo(TempleStatus target) {
+		return switch (this) {
+			case PREPARING -> target == ACTIVE || target == CLOSED;
+			case ACTIVE -> target == INACTIVE || target == CLOSED;
+			case INACTIVE -> target == ACTIVE || target == CLOSED;
+			case CLOSED -> false;
+		};
+	}
+
+	public boolean isPublic() {
+		return PUBLIC_STATUSES.contains(this);
+	}
+
+	// 사찰이 PREPARING 이어도 프로그램을 등록할 수 있다 (D-06 A). 폐쇄된 사찰만 막는다
+	public boolean canHostPrograms() {
+		return this != CLOSED;
+	}
+}
