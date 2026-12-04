@@ -1,0 +1,76 @@
+package com.nirvana.programtemple.program.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.program.client.TempleClient;
+import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
+import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
+import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramCategory;
+import com.nirvana.programtemple.program.entity.ProgramStatus;
+import com.nirvana.programtemple.program.exception.ProgramErrorCode;
+import com.nirvana.programtemple.program.repository.ProgramRepository;
+import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
+
+@ExtendWith(MockitoExtension.class)
+class ProgramCommandServiceTest {
+
+	private static final UUID OPERATOR_UUID = UUID.randomUUID();
+	private static final UUID TEMPLE_UUID = UUID.randomUUID();
+
+	@Mock
+	private ProgramRepository programRepository;
+
+	@Mock
+	private ProgramScheduleRepository scheduleRepository;
+
+	@Mock
+	private ProgramReader programReader;
+
+	@Mock
+	private TempleClient templeClient;
+
+	@InjectMocks
+	private ProgramCommandService programCommandService;
+
+	@Test
+	void createProgram_savesWhenTempleCanHostPrograms() {
+		given(templeClient.canHostPrograms(TEMPLE_UUID)).willReturn(true);
+		given(programRepository.save(any(Program.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+		ProgramManagementResponse response = programCommandService.createProgram(createRequest(), OPERATOR_UUID);
+
+		assertThat(response.templeUuid()).isEqualTo(TEMPLE_UUID.toString());
+		assertThat(response.status()).isEqualTo(ProgramStatus.SUSPENDED);
+	}
+
+	@Test
+	void createProgram_rejectsUnavailableTemple() {
+		given(templeClient.canHostPrograms(TEMPLE_UUID)).willReturn(false);
+
+		assertThatThrownBy(() -> programCommandService.createProgram(createRequest(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.TEMPLE_NOT_AVAILABLE);
+		verify(programRepository, never()).save(any());
+	}
+
+	private static CreateProgramRequest createRequest() {
+		return new CreateProgramRequest(TEMPLE_UUID, "템플스테이", ProgramCategory.DAY, null, 30000, 20000, null,
+			null, null, null, null, null, "이용규칙");
+	}
+}
