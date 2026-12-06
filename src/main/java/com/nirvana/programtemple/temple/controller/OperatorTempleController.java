@@ -13,7 +13,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.programtemple.common.auth.CurrentOperator;
+import com.nirvana.programtemple.common.auth.AccountType;
+import com.nirvana.programtemple.common.auth.CurrentAccount;
+import com.nirvana.programtemple.common.auth.LoginAccount;
+import com.nirvana.programtemple.common.auth.RequireAccountType;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
@@ -27,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 // 사찰 운영자: 사찰 등록·수정·상태 변경·삭제
 // 클래스 이름은 Operator 접두사를 쓰고, URL 에는 운영자 접두사를 두지 않는다 (12/02 결정)
 // [미구현] 운영자가 자기 사찰을 상태와 상관없이(PREPARING 포함) 조회하는 API. 권한 연결 때 함께 만든다 (12/02 결정)
+@RequireAccountType(AccountType.OPERATOR)
 @RestController
 @RequestMapping("/api/v1/temples")
 @RequiredArgsConstructor
@@ -37,32 +41,32 @@ public class OperatorTempleController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResponse<TempleDetailResponse> createTemple(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@Valid @RequestBody CreateTempleRequest request) {
-		return ApiResponse.success(templeCommandService.createTemple(request, operatorUuid));
+		return ApiResponse.success(templeCommandService.createTemple(request, operator.accountId()));
 	}
 
 	@PatchMapping("/{templeUuid}")
 	public ApiResponse<TempleDetailResponse> updateTemple(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID templeUuid,
 		@Valid @RequestBody UpdateTempleRequest request) {
-		return ApiResponse.success(templeCommandService.updateTemple(templeUuid, request, operatorUuid));
+		return ApiResponse.success(templeCommandService.updateTemple(templeUuid, request, operator.accountId()));
 	}
 
 	@PatchMapping("/{templeUuid}/status")
 	public ApiResponse<TempleDetailResponse> changeTempleStatus(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID templeUuid,
 		@Valid @RequestBody ChangeTempleStatusRequest request) {
-		return ApiResponse.success(templeCommandService.changeTempleStatus(templeUuid, request, operatorUuid));
+		return ApiResponse.success(templeCommandService.changeTempleStatus(templeUuid, request, operator.accountId()));
 	}
 
 	@DeleteMapping("/{templeUuid}")
 	public ResponseEntity<Void> deleteTemple(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID templeUuid) {
-		templeCommandService.deleteTemple(templeUuid, operatorUuid);
+		templeCommandService.deleteTemple(templeUuid, operator.accountId());
 		return ResponseEntity.noContent().build();
 	}
 }

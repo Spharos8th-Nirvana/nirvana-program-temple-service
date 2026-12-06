@@ -16,6 +16,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import com.nirvana.programtemple.common.auth.InternalAuthException;
 import com.nirvana.programtemple.common.response.ApiError;
 import com.nirvana.programtemple.common.response.ApiError.FieldErrorDetail;
 import com.nirvana.programtemple.common.response.ApiResponse;
@@ -32,6 +33,17 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(BusinessException.class)
 	public ResponseEntity<ApiResponse<Void>> handleBusiness(BusinessException e) {
 		return respond(e.getErrorCode(), null);
+	}
+
+	// 내부 인증 필터·계정 유형 검사에서 막힌 요청. 이 핸들러가 없으면 아래 Exception 핸들러로 가서 500 이 된다
+	@ExceptionHandler(InternalAuthException.class)
+	public ResponseEntity<ApiResponse<Void>> handleInternalAuth(InternalAuthException e) {
+		CommonErrorCode errorCode = switch (e.reason()) {
+			case INVALID_INTERNAL_TOKEN -> CommonErrorCode.INVALID_INTERNAL_TOKEN;
+			case UNAUTHORIZED -> CommonErrorCode.UNAUTHORIZED;
+			case FORBIDDEN -> CommonErrorCode.FORBIDDEN;
+		};
+		return respond(errorCode, null);
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

@@ -4,6 +4,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,8 +19,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-import com.nirvana.programtemple.common.auth.CurrentOperatorArgumentResolver;
-import com.nirvana.programtemple.common.auth.GatewayHeaders;
+import com.nirvana.programtemple.common.auth.AccountType;
+import com.nirvana.programtemple.common.auth.InternalAuthTestSupport;
 import com.nirvana.programtemple.common.exception.GlobalExceptionHandler;
 import com.nirvana.programtemple.temple.service.BusinessApprovalCommandService;
 import com.nirvana.programtemple.temple.service.BusinessApprovalQueryService;
@@ -40,7 +42,9 @@ class BusinessApprovalControllerWebTest {
 			.standaloneSetup(new OperatorBusinessApprovalController(commandService, queryService),
 				new AdminBusinessApprovalController(commandService, queryService))
 			.setControllerAdvice(new GlobalExceptionHandler())
-			.setCustomArgumentResolvers(new CurrentOperatorArgumentResolver())
+			.addFilters(InternalAuthTestSupport.filter(GlobalExceptionHandler.class))
+			.addInterceptors(InternalAuthTestSupport.accountTypeInterceptor())
+			.setCustomArgumentResolvers(InternalAuthTestSupport.loginAccountResolver())
 			.setValidator(validator)
 			.build();
 	}
@@ -50,7 +54,7 @@ class BusinessApprovalControllerWebTest {
 		UUID operatorUuid = UUID.randomUUID();
 
 		mockMvc.perform(post(OPERATOR_PATH)
-				.header(GatewayHeaders.USER_ID, operatorUuid)
+				.with(InternalAuthTestSupport.loginAs(operatorUuid, AccountType.OPERATOR))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(submitBody("1234567890")))
 			.andExpect(status().isCreated());
@@ -60,7 +64,7 @@ class BusinessApprovalControllerWebTest {
 	@Test
 	void submit_withHyphenatedNumber_returns400() throws Exception {
 		mockMvc.perform(post(OPERATOR_PATH)
-				.header(GatewayHeaders.USER_ID, UUID.randomUUID())
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.OPERATOR))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(submitBody("123-45-67890")))
 			.andExpect(status().isBadRequest())
@@ -71,11 +75,48 @@ class BusinessApprovalControllerWebTest {
 	@Test
 	void reject_withoutReason_returns400() throws Exception {
 		mockMvc.perform(post(ADMIN_PATH + "/" + UUID.randomUUID() + "/reject")
-				.header(GatewayHeaders.USER_ID, UUID.randomUUID())
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.ADMIN))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.details[0].field").value("rejectReason"));
+	}
+
+	@Test
+	void approve_asAdmin_passesAdminAccountId() throws Exception {
+		UUID approvalRequestUuid = UUID.randomUUID();
+		UUID adminUuid = UUID.randomUUID();
+
+		mockMvc.perform(post(ADMIN_PATH + "/" + approvalRequestUuid + "/approve")
+				.with(InternalAuthTestSupport.loginAs(adminUuid, AccountType.ADMIN)))
+			.andExpect(status().isOk());
+		verify(commandService).approve(approvalRequestUuid, adminUuid);
+	}
+
+	@Test
+	void approve_asOperator_returns403() throws Exception {
+		mockMvc.perform(post(ADMIN_PATH + "/" + UUID.randomUUID() + "/approve")
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.OPERATOR)))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(commandService);
+	}
+
+	@Test
+	void approve_withoutLogin_returns401() throws Exception {
+		mockMvc.perform(post(ADMIN_PATH + "/" + UUID.randomUUID() + "/approve"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+		verifyNoInteractions(commandService);
+	}
+
+	@Test
+	void getMyLatest_asUser_returns403() throws Exception {
+		mockMvc.perform(get(OPERATOR_PATH + "/me")
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.USER)))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(queryService);
 	}
 
 	private static String submitBody(String registrationNumber) {
