@@ -6,12 +6,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nirvana.programtemple.common.auth.PublicAccess;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.temple.dto.response.RegionResponse;
 import com.nirvana.programtemple.temple.service.RegionService;
 
 import lombok.RequiredArgsConstructor;
 
+@PublicAccess
 @RestController
 @RequestMapping("/api/v1/regions")
 @RequiredArgsConstructor

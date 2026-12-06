@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nirvana.programtemple.common.auth.PublicAccess;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.common.response.PageResponse;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 // 일반 사용자: 판매 중인 회차 조회
+@PublicAccess
 @RestController
 @RequestMapping("/api/v1/programs/{programUuid}/schedules")
 @RequiredArgsConstructor

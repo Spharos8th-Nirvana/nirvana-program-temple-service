@@ -13,7 +13,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.programtemple.common.auth.CurrentOperator;
+import com.nirvana.programtemple.common.auth.AccountType;
+import com.nirvana.programtemple.common.auth.CurrentAccount;
+import com.nirvana.programtemple.common.auth.LoginAccount;
+import com.nirvana.programtemple.common.auth.RequireAccountType;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
@@ -26,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 
 // 사찰 운영자: 프로그램 등록·수정·상태 변경·삭제
 // [미구현] 운영자가 자기 사찰의 프로그램을 판매 상태와 상관없이 조회하는 API. 권한 연결 때 함께 만든다 (12/02 결정)
+@RequireAccountType(AccountType.OPERATOR)
 @RestController
 @RequestMapping("/api/v1/programs")
 @RequiredArgsConstructor
@@ -36,32 +40,32 @@ public class OperatorProgramController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResponse<ProgramManagementResponse> createProgram(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@Valid @RequestBody CreateProgramRequest request) {
-		return ApiResponse.success(programCommandService.createProgram(request, operatorUuid));
+		return ApiResponse.success(programCommandService.createProgram(request, operator.accountId()));
 	}
 
 	@PatchMapping("/{programUuid}")
 	public ApiResponse<ProgramManagementResponse> updateProgram(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid,
 		@Valid @RequestBody UpdateProgramRequest request) {
-		return ApiResponse.success(programCommandService.updateProgram(programUuid, request, operatorUuid));
+		return ApiResponse.success(programCommandService.updateProgram(programUuid, request, operator.accountId()));
 	}
 
 	@PatchMapping("/{programUuid}/status")
 	public ApiResponse<ProgramManagementResponse> changeProgramStatus(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid,
 		@Valid @RequestBody ChangeProgramStatusRequest request) {
-		return ApiResponse.success(programCommandService.changeProgramStatus(programUuid, request, operatorUuid));
+		return ApiResponse.success(programCommandService.changeProgramStatus(programUuid, request, operator.accountId()));
 	}
 
 	@DeleteMapping("/{programUuid}")
 	public ResponseEntity<Void> deleteProgram(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid) {
-		programCommandService.deleteProgram(programUuid, operatorUuid);
+		programCommandService.deleteProgram(programUuid, operator.accountId());
 		return ResponseEntity.noContent().build();
 	}
 }
