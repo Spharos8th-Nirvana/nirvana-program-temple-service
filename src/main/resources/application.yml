@@ -23,6 +23,10 @@ nirvana:
       jdbc-url: ${PROGRAM_DB_URL:jdbc:mysql://localhost:3306/nirvana_program?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
       username: ${PROGRAM_DB_USERNAME:}
       password: ${PROGRAM_DB_PASSWORD:}
+    passport:
+      jdbc-url: ${PASSPORT_DB_URL:jdbc:mysql://localhost:3306/nirvana_passport?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+      username: ${PASSPORT_DB_USERNAME:}
+      password: ${PASSPORT_DB_PASSWORD:}
 
 eureka:
   client:

@@ -23,10 +23,16 @@ public final class DomainEntityManagerFactories {
 
 	public static LocalContainerEntityManagerFactoryBean create(DataSource dataSource, String persistenceUnitName,
 		Class<?> entityPackageMarker) {
+		return create(dataSource, persistenceUnitName, entityPackageMarker.getPackageName());
+	}
+
+	// 아직 엔티티가 없는 도메인(passport)은 패키지 이름으로 지정한다
+	public static LocalContainerEntityManagerFactoryBean create(DataSource dataSource, String persistenceUnitName,
+		String entityPackage) {
 		LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
 		factory.setDataSource(dataSource);
 		factory.setPersistenceUnitName(persistenceUnitName);
-		factory.setPackagesToScan(entityPackageMarker.getPackageName());
+		factory.setPackagesToScan(entityPackage);
 		factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
 		factory.setJpaPropertyMap(JPA_PROPERTIES);
 		return factory;
