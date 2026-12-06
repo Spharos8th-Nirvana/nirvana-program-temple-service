@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -19,7 +20,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramScheduleRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramScheduleRequest;
@@ -47,6 +51,9 @@ class ProgramScheduleCommandServiceTest {
 	@Mock
 	private ScheduleBookingClient bookingClient;
 
+	@Mock
+	private OperatorPermissionChecker permissionChecker;
+
 	@InjectMocks
 	private ProgramScheduleCommandService scheduleCommandService;
 
@@ -71,6 +78,35 @@ class ProgramScheduleCommandServiceTest {
 
 		assertThat(response.startTime()).isEqualTo(TWO_PM);
 		assertThat(response.maxCapacity()).isEqualTo(20);
+	}
+
+	@Test
+	void createSchedule_rejectsOperatorOfAnotherTemple() {
+		given(programReader.getProgram(any())).willReturn(program);
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN)).given(permissionChecker)
+			.check(OPERATOR_UUID, UUID.fromString(program.getTempleUuid()), OperatorAction.SCHEDULE_CREATE);
+
+		assertThatThrownBy(() -> scheduleCommandService.createSchedule(UUID.randomUUID(),
+			new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(CommonErrorCode.FORBIDDEN);
+		verify(scheduleRepository, never()).save(any());
+	}
+
+	// [12/6 수연] 회차 삭제는 scheduleUpdate 권한으로 본다
+	@Test
+	void deleteSchedule_checksScheduleUpdatePermission() {
+		given(programReader.getProgram(any())).willReturn(program);
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN)).given(permissionChecker)
+			.check(OPERATOR_UUID, UUID.fromString(program.getTempleUuid()), OperatorAction.SCHEDULE_UPDATE);
+
+		assertThatThrownBy(() -> scheduleCommandService.deleteSchedule(UUID.randomUUID(), UUID.randomUUID(),
+			OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(CommonErrorCode.FORBIDDEN);
+		verify(bookingClient, never()).hasBookings(any());
 	}
 
 	@Test

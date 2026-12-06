@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
@@ -19,7 +21,7 @@ import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
 import lombok.RequiredArgsConstructor;
 
 // 프로그램 등록·수정·상태 변경·삭제
-// [권한] 운영자가 이 프로그램의 사찰 소속이고 프로그램 관리 권한이 있는지 아직 확인하지 않는다
+// [권한] 쓰기 작업은 OperatorPermissionChecker 로 프로그램의 사찰 기준 권한을 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
 // [미구현] 변경마다 outboxEvents 에 ProgramUpserted·ProgramStatusChanged 를 같이 저장해야 한다 (Kafka 연결 후)
 @Service
 @RequiredArgsConstructor
@@ -28,6 +30,7 @@ public class ProgramCommandService {
 	private final ProgramRepository programRepository;
 	private final ProgramScheduleRepository scheduleRepository;
 	private final ProgramReader programReader;
+	private final OperatorPermissionChecker permissionChecker;
 	private final TempleClient templeClient;
 
 	// [미구현] 사찰이 취소·환불 정책을 등록했는지 예약 서비스에 확인해야 한다 (정책은 Booking 소유)
@@ -36,6 +39,7 @@ public class ProgramCommandService {
 		if (!templeClient.canHostPrograms(request.templeUuid())) {
 			throw new BusinessException(ProgramErrorCode.TEMPLE_NOT_AVAILABLE);
 		}
+		permissionChecker.check(operatorUuid, request.templeUuid(), OperatorAction.PROGRAM_CREATE);
 		Program program = programRepository.save(request.toEntity(operatorUuid.toString()));
 		return ProgramManagementResponse.from(program);
 	}
@@ -44,6 +48,7 @@ public class ProgramCommandService {
 	public ProgramManagementResponse updateProgram(UUID programUuid, UpdateProgramRequest request,
 		UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
+		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_UPDATE);
 		program.updateInfo(request.toChange(), operatorUuid.toString());
 		// 응답에 새 updatedAt 을 담으려고 변경을 바로 내보낸다
 		programRepository.flush();
@@ -54,6 +59,7 @@ public class ProgramCommandService {
 	public ProgramManagementResponse changeProgramStatus(UUID programUuid, ChangeProgramStatusRequest request,
 		UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
+		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_STATUS_UPDATE);
 		program.changeStatus(request.status(), operatorUuid.toString());
 		programRepository.flush();
 		return ProgramManagementResponse.from(program);
@@ -64,9 +70,15 @@ public class ProgramCommandService {
 	@ProgramTransactional
 	public void deleteProgram(UUID programUuid, UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
+		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_UPDATE);
 		if (scheduleRepository.existsByProgram(program)) {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_HAS_SCHEDULES);
 		}
 		program.delete(operatorUuid.toString());
+	}
+
+	// 프로그램이 속한 사찰 기준으로 권한을 확인한다
+	private void checkPermission(Program program, UUID operatorUuid, OperatorAction action) {
+		permissionChecker.check(operatorUuid, UUID.fromString(program.getTempleUuid()), action);
 	}
 }

@@ -15,7 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record CreateProgramRequest(
-	// [권한] 운영자가 이 사찰 소속인지 아직 확인하지 않는다
+	// 운영자의 이 사찰 권한은 서비스가 OperatorPermissionChecker 로 확인한다 (#24)
 	// 사찰이 있고 프로그램을 등록할 수 있는 상태인지는 서비스가 TempleClient 로 확인한다
 	@NotNull UUID templeUuid,
 	@NotBlank @Size(max = NAME_MAX) String name,

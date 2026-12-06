@@ -19,7 +19,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.common.exception.ErrorCode;
 import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
@@ -57,6 +60,9 @@ class TempleCommandServiceTest {
 
 	@Mock
 	private BusinessApprovalReader approvalReader;
+
+	@Mock
+	private OperatorPermissionChecker permissionChecker;
 
 	@InjectMocks
 	private TempleCommandService templeCommandService;
@@ -122,6 +128,30 @@ class TempleCommandServiceTest {
 			new ChangeTempleStatusRequest(TempleStatus.ACTIVE), OPERATOR_UUID);
 		assertThat(temple.getStatus()).isEqualTo(TempleStatus.ACTIVE);
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
+	}
+
+	@Test
+	void updateTemple_rejectsOperatorOfAnotherTemple() {
+		UUID templeUuid = UUID.randomUUID();
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, templeUuid, OperatorAction.TEMPLE_UPDATE);
+		UpdateTempleRequest request = new UpdateTempleRequest("새 이름", null, null, null, null, null, null,
+			null, null, null, null);
+
+		assertErrorCode(() -> templeCommandService.updateTemple(templeUuid, request, OPERATOR_UUID),
+			CommonErrorCode.FORBIDDEN);
+		verify(templeReader, never()).getTemple(any());
+	}
+
+	@Test
+	void changeTempleStatus_rejectsOperatorOfAnotherTemple() {
+		UUID templeUuid = UUID.randomUUID();
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, templeUuid, OperatorAction.TEMPLE_STATUS_UPDATE);
+
+		assertErrorCode(() -> templeCommandService.changeTempleStatus(templeUuid,
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID), CommonErrorCode.FORBIDDEN);
+		verify(statusHistoryRepository, never()).save(any());
 	}
 
 	@Test
