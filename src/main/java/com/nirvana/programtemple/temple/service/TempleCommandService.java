@@ -4,6 +4,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
 import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
@@ -20,7 +22,7 @@ import com.nirvana.programtemple.temple.repository.TempleStatusHistoryRepository
 import lombok.RequiredArgsConstructor;
 
 // 사찰 등록·수정·상태 변경·삭제
-// [권한] 운영자가 이 사찰의 OWNER 인지(등록은 운영자 계정인지) 아직 확인하지 않는다
+// [권한] 수정·상태 변경·삭제는 OperatorPermissionChecker 로 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
 // [미구현] 변경마다 outboxEvents 에 TempleUpserted·TempleStatusChanged 를 같이 저장해야 한다 (Kafka 연결 후)
 @Service
 @RequiredArgsConstructor
@@ -32,6 +34,7 @@ public class TempleCommandService {
 	private final RegionValidator regionValidator;
 	private final TempleUsageValidator usageValidator;
 	private final BusinessApprovalReader approvalReader;
+	private final OperatorPermissionChecker permissionChecker;
 
 	@TempleTransactional
 	public TempleDetailResponse createTemple(CreateTempleRequest request, UUID operatorUuid) {
@@ -48,6 +51,7 @@ public class TempleCommandService {
 
 	@TempleTransactional
 	public TempleDetailResponse updateTemple(UUID templeUuid, UpdateTempleRequest request, UUID operatorUuid) {
+		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_UPDATE);
 		Temple temple = templeReader.getTemple(templeUuid);
 		if (request.region() != null) {
 			regionValidator.validateUsable(request.region());
@@ -62,6 +66,7 @@ public class TempleCommandService {
 	@TempleTransactional
 	public TempleDetailResponse changeTempleStatus(UUID templeUuid, ChangeTempleStatusRequest request,
 		UUID operatorUuid) {
+		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_STATUS_UPDATE);
 		Temple temple = templeReader.getTemple(templeUuid);
 		TempleStatus previousStatus = temple.getStatus();
 		TempleStatus newStatus = request.status();
@@ -81,6 +86,7 @@ public class TempleCommandService {
 	// 논리 삭제: 예약·스탬프가 이 사찰 UUID 를 계속 가리키므로 행은 남긴다
 	@TempleTransactional
 	public void deleteTemple(UUID templeUuid, UUID operatorUuid) {
+		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_STATUS_UPDATE);
 		Temple temple = templeReader.getTemple(templeUuid);
 		usageValidator.validateDeletable(templeUuid);
 		temple.delete(operatorUuid.toString());

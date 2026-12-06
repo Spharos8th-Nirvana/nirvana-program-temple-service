@@ -4,9 +4,11 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
+import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
+import com.nirvana.programtemple.temple.exception.TempleErrorCode;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -25,5 +27,12 @@ public class TempleInternalService {
 			.map(Temple::getStatus)
 			.map(TempleStatus::canHostPrograms)
 			.orElse(false);
+	}
+
+	// 사찰 등록자(OWNER) 운영자 UUID. 사찰이 없으면 TEMPLE_NOT_FOUND
+	public String getOwnerUuid(UUID templeUuid) {
+		return templeRepository.findByUuid(templeUuid.toString())
+			.map(Temple::getCreatedBy)
+			.orElseThrow(() -> new BusinessException(TempleErrorCode.TEMPLE_NOT_FOUND));
 	}
 }

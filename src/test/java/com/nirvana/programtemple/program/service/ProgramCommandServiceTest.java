@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -15,7 +16,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
@@ -44,6 +48,9 @@ class ProgramCommandServiceTest {
 	@Mock
 	private TempleClient templeClient;
 
+	@Mock
+	private OperatorPermissionChecker permissionChecker;
+
 	@InjectMocks
 	private ProgramCommandService programCommandService;
 
@@ -67,6 +74,33 @@ class ProgramCommandServiceTest {
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ProgramErrorCode.TEMPLE_NOT_AVAILABLE);
 		verify(programRepository, never()).save(any());
+	}
+
+	@Test
+	void createProgram_rejectsOperatorOfAnotherTemple() {
+		given(templeClient.canHostPrograms(TEMPLE_UUID)).willReturn(true);
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, TEMPLE_UUID, OperatorAction.PROGRAM_CREATE);
+
+		assertThatThrownBy(() -> programCommandService.createProgram(createRequest(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(CommonErrorCode.FORBIDDEN);
+		verify(programRepository, never()).save(any());
+	}
+
+	@Test
+	void deleteProgram_checksProgramUpdatePermissionOfItsTemple() {
+		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, TEMPLE_UUID, OperatorAction.PROGRAM_UPDATE);
+
+		assertThatThrownBy(() -> programCommandService.deleteProgram(UUID.randomUUID(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(CommonErrorCode.FORBIDDEN);
+		assertThat(program.getDeletedAt()).isNull();
 	}
 
 	private static CreateProgramRequest createRequest() {
