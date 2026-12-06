@@ -6,6 +6,15 @@ public final class ProgramInputLimits {
 	public static final int NAME_MAX = 150;
 	public static final int DIET_TYPE_MAX = 50;
 	public static final int INTENSITY_MAX = 20;
+	public static final int SUMMARY_MAX = 200;
+	public static final int CONTACT_EMAIL_MAX = 254;
+
+	// programTimetables.title, description
+	public static final int TIMETABLE_TITLE_MAX = 100;
+	public static final int TIMETABLE_DESCRIPTION_MAX = 500;
+
+	// CK_programTimetables_dayNo
+	public static final int TIMETABLE_DAY_NO_MIN = 1;
 
 	// CK_programs_price, CK_programs_nights
 	public static final int PRICE_MIN = 0;

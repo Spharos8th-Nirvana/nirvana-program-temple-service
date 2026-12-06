@@ -1,0 +1,26 @@
+package com.nirvana.programtemple.program.repository;
+
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramTimetable;
+
+// 일정표는 프로그램 공통 행(schedule 이 null)만 다룬다. 회차 전용 일정은 아직 없다
+public interface ProgramTimetableRepository extends JpaRepository<ProgramTimetable, Long> {
+
+	List<ProgramTimetable> findByProgramAndScheduleIsNullOrderByDayNoAscStartTimeAsc(Program program);
+
+	// 통째 교체용 벌크 삭제. 앞서 쌓인 변경을 먼저 DB 에 내보낸 뒤 지운다
+	@Modifying(flushAutomatically = true)
+	@Query("delete from ProgramTimetable t where t.program = :program and t.schedule is null")
+	int deleteCommonByProgram(@Param("program") Program program);
+
+	// 박수를 줄일 때 범위를 벗어나는 일차가 있는지 본다. 행이 없으면 null
+	@Query("select max(t.dayNo) from ProgramTimetable t where t.program = :program")
+	Integer findMaxDayNo(@Param("program") Program program);
+}

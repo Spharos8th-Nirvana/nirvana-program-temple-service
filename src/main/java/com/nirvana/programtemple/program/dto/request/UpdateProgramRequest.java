@@ -10,6 +10,7 @@ import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.entity.ProgramInfoChange;
 
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -29,7 +30,10 @@ public record UpdateProgramRequest(
 	LocalDate startDate,
 	LocalDate endDate,
 	Boolean clearEndDate,
-	@Size(max = InputLimits.TEXT_MAX_LENGTH) @Pattern(regexp = NOT_BLANK_PATTERN) String rules
+	@Size(max = InputLimits.TEXT_MAX_LENGTH) @Pattern(regexp = NOT_BLANK_PATTERN) String rules,
+	@Size(max = SUMMARY_MAX) String summary,
+	@Size(max = InputLimits.TEXT_MAX_LENGTH) String preparation,
+	@Email @Size(max = CONTACT_EMAIL_MAX) String contactEmail
 ) {
 
 	@AssertTrue(message = "종료일 지정과 비우기를 함께 요청할 수 없습니다.")
@@ -39,7 +43,7 @@ public record UpdateProgramRequest(
 
 	public ProgramInfoChange toChange() {
 		return new ProgramInfoChange(name, category, description, adultPrice, youthPrice, nights, dietType,
-			languageSupport, intensity, startDate, endDate, clearsEndDate(), rules);
+			languageSupport, intensity, startDate, endDate, clearsEndDate(), rules, summary, preparation, contactEmail);
 	}
 
 	private boolean clearsEndDate() {

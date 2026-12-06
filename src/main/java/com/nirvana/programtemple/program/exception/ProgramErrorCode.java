@@ -20,7 +20,9 @@ public enum ProgramErrorCode implements ErrorCode {
 	SCHEDULE_SLOT_DUPLICATED(HttpStatus.CONFLICT, "같은 시작 시각의 회차가 이미 있습니다."),
 	TEMPLE_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "프로그램을 등록할 수 없는 사찰입니다."),
 	SCHEDULE_IN_PAST(HttpStatus.BAD_REQUEST, "이미 지난 시각으로 회차를 열거나 옮길 수 없습니다."),
-	SCHEDULE_HAS_BOOKINGS(HttpStatus.CONFLICT, "예약이 있는 회차는 날짜·정원을 바꾸거나 삭제할 수 없습니다.");
+	SCHEDULE_HAS_BOOKINGS(HttpStatus.CONFLICT, "예약이 있는 회차는 날짜·정원을 바꾸거나 삭제할 수 없습니다."),
+	INVALID_TIMETABLE(HttpStatus.BAD_REQUEST,
+		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다.");
 
 	private final HttpStatus status;
 	private final String message;

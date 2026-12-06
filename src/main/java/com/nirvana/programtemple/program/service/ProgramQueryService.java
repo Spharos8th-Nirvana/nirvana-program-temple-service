@@ -13,6 +13,7 @@ import com.nirvana.programtemple.program.dto.request.ProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramDetailResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramSummaryResponse;
+import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,8 @@ public class ProgramQueryService {
 	private final ProgramReader programReader;
 
 	public ProgramDetailResponse getOnSaleProgram(UUID programUuid) {
-		return ProgramDetailResponse.from(programReader.getOnSaleProgram(programUuid));
+		Program program = programReader.getOnSaleProgram(programUuid);
+		return ProgramDetailResponse.from(program, programReader.getTimetables(program));
 	}
 
 	public PageResponse<ProgramSummaryResponse> listOnSalePrograms(ProgramSearchRequest condition,
@@ -42,7 +44,8 @@ public class ProgramQueryService {
 	}
 
 	public ProgramManagementResponse getProgram(UUID programUuid) {
-		return ProgramManagementResponse.from(programReader.getProgram(programUuid));
+		Program program = programReader.getProgram(programUuid);
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
 	}
 
 	public PageResponse<ProgramSummaryResponse> listPrograms(AdminProgramSearchRequest condition,

@@ -22,6 +22,7 @@ import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
+import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
@@ -29,6 +30,7 @@ import com.nirvana.programtemple.program.entity.ProgramStatus;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
 import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
+import com.nirvana.programtemple.program.repository.ProgramTimetableRepository;
 
 @ExtendWith(MockitoExtension.class)
 class ProgramCommandServiceTest {
@@ -41,6 +43,9 @@ class ProgramCommandServiceTest {
 
 	@Mock
 	private ProgramScheduleRepository scheduleRepository;
+
+	@Mock
+	private ProgramTimetableRepository timetableRepository;
 
 	@Mock
 	private ProgramReader programReader;
@@ -103,8 +108,23 @@ class ProgramCommandServiceTest {
 		assertThat(program.getDeletedAt()).isNull();
 	}
 
+	@Test
+	void updateProgram_rejectsNightsThatCutOffTimetableDays() {
+		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		given(timetableRepository.findMaxDayNo(program)).willReturn(2);
+		UpdateProgramRequest request = new UpdateProgramRequest(null, null, null, null, null, 0, null, null, null,
+			null, null, null, null, null, null, null);
+
+		assertThatThrownBy(() -> programCommandService.updateProgram(UUID.randomUUID(), request, OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.INVALID_TIMETABLE);
+		assertThat(program.getNights()).isZero();
+	}
+
 	private static CreateProgramRequest createRequest() {
 		return new CreateProgramRequest(TEMPLE_UUID, "템플스테이", ProgramCategory.DAY, null, 30000, 20000, null,
-			null, null, null, null, null, "이용규칙");
+			null, null, null, null, null, "이용규칙", null, null, null);
 	}
 }

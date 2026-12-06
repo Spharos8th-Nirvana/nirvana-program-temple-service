@@ -1,6 +1,7 @@
 package com.nirvana.programtemple.program.dto.response;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
@@ -12,6 +13,7 @@ public record ProgramDetailResponse(
 	String name,
 	ProgramCategory category,
 	String description,
+	String summary,
 	Integer adultPrice,
 	Integer youthPrice,
 	Integer nights,
@@ -20,16 +22,20 @@ public record ProgramDetailResponse(
 	String intensity,
 	LocalDate startDate,
 	LocalDate endDate,
-	String rules
+	String rules,
+	String preparation,
+	String contactEmail,
+	List<ProgramTimetableResponse> timetables
 ) {
 
-	public static ProgramDetailResponse from(Program program) {
+	public static ProgramDetailResponse from(Program program, List<ProgramTimetableResponse> timetables) {
 		return new ProgramDetailResponse(
 			program.getUuid(),
 			program.getTempleUuid(),
 			program.getName(),
 			program.getCategory(),
 			program.getDescription(),
+			program.getSummary(),
 			program.getAdultPrice(),
 			program.getYouthPrice(),
 			program.getNights(),
@@ -38,6 +44,9 @@ public record ProgramDetailResponse(
 			program.getIntensity(),
 			program.getStartDate(),
 			program.getEndDate(),
-			program.getRules());
+			program.getRules(),
+			program.getPreparation(),
+			program.getContactEmail(),
+			timetables);
 	}
 }
