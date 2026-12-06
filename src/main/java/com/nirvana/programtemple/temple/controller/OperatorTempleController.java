@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +24,7 @@ import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
 import com.nirvana.programtemple.temple.dto.request.UpdateTempleRequest;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
 import com.nirvana.programtemple.temple.service.TempleCommandService;
+import com.nirvana.programtemple.temple.service.TempleQueryService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,13 @@ import lombok.RequiredArgsConstructor;
 public class OperatorTempleController {
 
 	private final TempleCommandService templeCommandService;
+	private final TempleQueryService templeQueryService;
+
+	// 내 사찰. 공개 조회 /{templeUuid} 와 겹치지 않게 me 를 쓴다 (컨벤션 07, #42)
+	@GetMapping("/me")
+	public ApiResponse<TempleDetailResponse> getMyTemple(@LoginAccount CurrentAccount operator) {
+		return ApiResponse.success(templeQueryService.getMyTemple(operator.accountId()));
+	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)

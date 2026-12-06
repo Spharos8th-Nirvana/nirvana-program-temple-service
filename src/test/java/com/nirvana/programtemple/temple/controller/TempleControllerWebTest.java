@@ -50,7 +50,8 @@ class TempleControllerWebTest {
 		LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
 		validator.afterPropertiesSet();
 		mockMvc = MockMvcBuilders
-			.standaloneSetup(new UserTempleController(queryService), new OperatorTempleController(commandService))
+			.standaloneSetup(new UserTempleController(queryService), new OperatorTempleController(commandService,
+				queryService))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.addFilters(InternalAuthTestSupport.filter(GlobalExceptionHandler.class))
 			.addInterceptors(InternalAuthTestSupport.accountTypeInterceptor())
@@ -175,5 +176,25 @@ class TempleControllerWebTest {
 		mockMvc.perform(get(TEMPLES + "/not-a-uuid"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+	}
+
+	// /me 는 공개 상세 /{templeUuid} 가 아니라 운영자 내 사찰로 간다 (#42)
+	@Test
+	void getMyTemple_asOperator_usesOperatorLookup() throws Exception {
+		UUID operatorUuid = UUID.randomUUID();
+
+		mockMvc.perform(get(TEMPLES + "/me")
+				.with(InternalAuthTestSupport.loginAs(operatorUuid, AccountType.OPERATOR)))
+			.andExpect(status().isOk());
+		verify(queryService).getMyTemple(operatorUuid);
+	}
+
+	@Test
+	void getMyTemple_asUser_returns403() throws Exception {
+		mockMvc.perform(get(TEMPLES + "/me")
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.USER)))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(queryService);
 	}
 }

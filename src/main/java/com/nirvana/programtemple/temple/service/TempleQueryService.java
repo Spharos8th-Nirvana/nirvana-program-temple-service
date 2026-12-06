@@ -5,6 +5,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
@@ -17,7 +19,7 @@ import com.nirvana.programtemple.temple.repository.TempleRepository;
 
 import lombok.RequiredArgsConstructor;
 
-// 사찰 조회. 일반 사용자는 공개 상태만, 관리자는 모든 상태를 본다
+// 사찰 조회. 일반 사용자는 공개 상태만, 관리자는 모든 상태, 운영자는 내 사찰을 본다
 @Service
 @RequiredArgsConstructor
 @TempleTransactional(readOnly = true)
@@ -28,6 +30,8 @@ public class TempleQueryService {
 
 	private final TempleRepository templeRepository;
 	private final TempleReader templeReader;
+	private final TempleInternalService templeInternalService;
+	private final OperatorPermissionChecker permissionChecker;
 
 	public TempleDetailResponse getPublicTemple(UUID templeUuid) {
 		return TempleDetailResponse.from(templeReader.getPublicTemple(templeUuid));
@@ -49,5 +53,12 @@ public class TempleQueryService {
 			templeRepository.searchTemples(condition.region(), condition.statuses(),
 				pageQuery.toPageable(ADMIN_LIST_SORT)),
 			TempleSummaryResponse::from);
+	}
+
+	// 운영자용 내 사찰 (TEM-Q-008). 상태와 상관없이 본다
+	public TempleDetailResponse getMyTemple(UUID operatorUuid) {
+		UUID templeUuid = templeInternalService.getMyTempleUuid(operatorUuid);
+		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_READ);
+		return TempleDetailResponse.from(templeReader.getTemple(templeUuid));
 	}
 }

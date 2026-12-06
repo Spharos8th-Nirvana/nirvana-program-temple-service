@@ -19,4 +19,9 @@ public class LocalTempleClient implements TempleClient {
 	public boolean canHostPrograms(UUID templeUuid) {
 		return templeInternalService.canHostPrograms(templeUuid);
 	}
+
+	@Override
+	public UUID getMyTempleUuid(UUID operatorUuid) {
+		return templeInternalService.getMyTempleUuid(operatorUuid);
+	}
 }
