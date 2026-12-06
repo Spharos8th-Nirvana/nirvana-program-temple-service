@@ -1,0 +1,187 @@
+package com.nirvana.programtemple.program.entity;
+
+import static com.nirvana.programtemple.common.util.PatchValues.orKeep;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import org.hibernate.annotations.SQLRestriction;
+
+import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.persistence.ColumnTypes;
+import com.nirvana.programtemple.common.time.UtcDateTimes;
+import com.nirvana.programtemple.program.exception.ProgramErrorCode;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "programs", schema = "nirvana_program")
+@SQLRestriction("deletedAt IS NULL")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Program {
+
+	// DDL 기본값
+	private static final int DEFAULT_NIGHTS = 0;
+	private static final boolean DEFAULT_LANGUAGE_SUPPORT = false;
+
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
+
+	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
+	private String uuid;
+
+	// 다른 스키마(nirvana_temple)의 사찰이라 외래키 없이 UUID 만 가진다
+	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
+	private String templeUuid;
+
+	private String name;
+
+	@Enumerated(EnumType.STRING)
+	private ProgramCategory category;
+
+	@Column(columnDefinition = ColumnTypes.TEXT)
+	private String description;
+
+	private Integer adultPrice;
+
+	private Integer youthPrice;
+
+	private Integer nights;
+
+	// [논의 필요] DDL 은 자유 문자열(채식/일반식)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
+	private String dietType;
+
+	private Boolean languageSupport;
+
+	@Enumerated(EnumType.STRING)
+	private ProgramStatus status;
+
+	private Boolean adminSuspended;
+
+	// [미구현] 관리자 강제 중지 API. 지금은 조회만 한다
+	private String adminSuspendReason;
+
+	@Column(columnDefinition = ColumnTypes.UUID)
+	private String adminSuspendedBy;
+
+	private LocalDateTime adminSuspendedAt;
+
+	// [논의 필요] DDL 은 자유 문자열(상, 중, 하)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
+	private String intensity;
+
+	private LocalDate startDate;
+
+	// null 이면 상시 운영
+	private LocalDate endDate;
+
+	@Column(columnDefinition = ColumnTypes.TEXT)
+	private String rules;
+
+	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
+	private String createdBy;
+
+	@Column(columnDefinition = ColumnTypes.UUID)
+	private String updatedBy;
+
+	@Column(updatable = false)
+	private LocalDateTime createdAt;
+
+	private LocalDateTime updatedAt;
+
+	private LocalDateTime deletedAt;
+
+	@Version
+	private Integer version;
+
+	@Builder
+	private Program(String templeUuid, String name, ProgramCategory category, String description,
+		Integer adultPrice, Integer youthPrice, Integer nights, String dietType, Boolean languageSupport,
+		String intensity, LocalDate startDate, LocalDate endDate, String rules, String createdBy) {
+		this.uuid = UUID.randomUUID().toString();
+		this.templeUuid = templeUuid;
+		this.name = name;
+		this.category = category;
+		this.description = description;
+		this.adultPrice = adultPrice;
+		this.youthPrice = youthPrice;
+		this.nights = orKeep(nights, DEFAULT_NIGHTS);
+		this.dietType = dietType;
+		this.languageSupport = orKeep(languageSupport, DEFAULT_LANGUAGE_SUPPORT);
+		this.intensity = intensity;
+		this.startDate = startDate;
+		this.endDate = endDate;
+		this.rules = rules;
+		this.createdBy = createdBy;
+		this.updatedBy = createdBy;
+		this.status = ProgramStatus.SUSPENDED;
+		this.adminSuspended = false;
+		validatePeriod();
+	}
+
+	public void updateInfo(ProgramInfoChange change, String operatorUuid) {
+		this.name = orKeep(change.name(), name);
+		this.category = orKeep(change.category(), category);
+		this.description = orKeep(change.description(), description);
+		this.adultPrice = orKeep(change.adultPrice(), adultPrice);
+		this.youthPrice = orKeep(change.youthPrice(), youthPrice);
+		this.nights = orKeep(change.nights(), nights);
+		this.dietType = orKeep(change.dietType(), dietType);
+		this.languageSupport = orKeep(change.languageSupport(), languageSupport);
+		this.intensity = orKeep(change.intensity(), intensity);
+		this.startDate = orKeep(change.startDate(), startDate);
+		this.endDate = change.clearEndDate() ? null : orKeep(change.endDate(), endDate);
+		this.rules = orKeep(change.rules(), rules);
+		this.updatedBy = operatorUuid;
+		validatePeriod();
+	}
+
+	// 관리자가 강제 중지한 프로그램은 운영자가 다시 판매할 수 없다 (DDL adminSuspended)
+	public void changeStatus(ProgramStatus newStatus, String operatorUuid) {
+		if (newStatus == ProgramStatus.ACTIVE && adminSuspended) {
+			throw new BusinessException(ProgramErrorCode.PROGRAM_ADMIN_SUSPENDED);
+		}
+		this.status = newStatus;
+		this.updatedBy = operatorUuid;
+	}
+
+	public void delete(String operatorUuid) {
+		this.deletedAt = UtcDateTimes.now();
+		this.updatedBy = operatorUuid;
+	}
+
+	// [임의] 운영 기간은 시작일이 종료일보다 늦을 수 없다. DDL 에는 이 제약이 없다
+	private void validatePeriod() {
+		if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+			throw new BusinessException(ProgramErrorCode.INVALID_PROGRAM_PERIOD);
+		}
+	}
+
+	@PrePersist
+	void onCreate() {
+		LocalDateTime now = UtcDateTimes.now();
+		this.createdAt = now;
+		this.updatedAt = now;
+	}
+
+	@PreUpdate
+	void onUpdate() {
+		this.updatedAt = UtcDateTimes.now();
+	}
+}

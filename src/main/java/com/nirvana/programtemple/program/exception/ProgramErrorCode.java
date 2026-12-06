@@ -1,0 +1,32 @@
+package com.nirvana.programtemple.program.exception;
+
+import org.springframework.http.HttpStatus;
+
+import com.nirvana.programtemple.common.exception.ErrorCode;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum ProgramErrorCode implements ErrorCode {
+
+	PROGRAM_NOT_FOUND(HttpStatus.NOT_FOUND, "프로그램을 찾을 수 없습니다."),
+	INVALID_PROGRAM_PERIOD(HttpStatus.BAD_REQUEST, "운영 종료일은 시작일보다 빠를 수 없습니다."),
+	PROGRAM_ADMIN_SUSPENDED(HttpStatus.CONFLICT, "관리자가 중지한 프로그램은 다시 판매할 수 없습니다."),
+	PROGRAM_HAS_SCHEDULES(HttpStatus.CONFLICT, "회차가 남아 있는 프로그램은 삭제할 수 없습니다."),
+	SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "회차를 찾을 수 없습니다."),
+	INVALID_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "회차의 끝 날짜·시각은 시작보다 빠를 수 없습니다."),
+	SCHEDULE_SLOT_DUPLICATED(HttpStatus.CONFLICT, "같은 시작 시각의 회차가 이미 있습니다."),
+	TEMPLE_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "프로그램을 등록할 수 없는 사찰입니다."),
+	SCHEDULE_IN_PAST(HttpStatus.BAD_REQUEST, "이미 지난 시각으로 회차를 열거나 옮길 수 없습니다."),
+	SCHEDULE_HAS_BOOKINGS(HttpStatus.CONFLICT, "예약이 있는 회차는 날짜·정원을 바꾸거나 삭제할 수 없습니다.");
+
+	private final HttpStatus status;
+	private final String message;
+
+	@Override
+	public String getCode() {
+		return name();
+	}
+}
