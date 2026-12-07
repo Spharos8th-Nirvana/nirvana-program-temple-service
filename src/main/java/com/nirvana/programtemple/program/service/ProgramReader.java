@@ -38,4 +38,13 @@ public class ProgramReader {
 		return ProgramTimetableResponse.listOf(
 			timetableRepository.findByProgramAndScheduleIsNullOrderByDayNoAscStartTimeAsc(program));
 	}
+
+	// 이 사찰의 프로그램만 찾는다. 다른 사찰 프로그램은 있는지도 알리지 않으려고 PROGRAM_NOT_FOUND 로 답한다
+	public Program getProgramOfTemple(UUID programUuid, UUID templeUuid) {
+		Program program = getProgram(programUuid);
+		if (!program.getTempleUuid().equalsIgnoreCase(templeUuid.toString())) {
+			throw new BusinessException(ProgramErrorCode.PROGRAM_NOT_FOUND);
+		}
+		return program;
+	}
 }

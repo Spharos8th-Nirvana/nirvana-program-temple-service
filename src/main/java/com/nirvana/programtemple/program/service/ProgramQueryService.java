@@ -5,10 +5,12 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
 import com.nirvana.programtemple.program.dto.request.AdminProgramSearchRequest;
+import com.nirvana.programtemple.program.dto.request.MyProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.request.ProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramDetailResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
@@ -29,6 +31,7 @@ public class ProgramQueryService {
 
 	private final ProgramRepository programRepository;
 	private final ProgramReader programReader;
+	private final MyTempleResolver myTempleResolver;
 
 	public ProgramDetailResponse getOnSaleProgram(UUID programUuid) {
 		Program program = programReader.getOnSaleProgram(programUuid);
@@ -54,5 +57,22 @@ public class ProgramQueryService {
 			programRepository.searchPrograms(condition.templeUuidText(), condition.statuses(),
 				pageQuery.toPageable(LIST_SORT)),
 			ProgramSummaryResponse::from);
+	}
+
+	// 운영자: 내 사찰 프로그램 목록. 판매 상태와 상관없이 본다 (#42)
+	public PageResponse<ProgramSummaryResponse> listMyPrograms(UUID operatorUuid, MyProgramSearchRequest condition,
+		PageQuery pageQuery) {
+		UUID templeUuid = myTempleResolver.resolve(operatorUuid, OperatorAction.PROGRAM_READ);
+		return PageResponse.of(
+			programRepository.searchPrograms(templeUuid.toString(), condition.statuses(),
+				pageQuery.toPageable(LIST_SORT)),
+			ProgramSummaryResponse::from);
+	}
+
+	// 운영자: 내 사찰 프로그램 관리 상세 (일정표 포함)
+	public ProgramManagementResponse getMyProgram(UUID operatorUuid, UUID programUuid) {
+		UUID templeUuid = myTempleResolver.resolve(operatorUuid, OperatorAction.PROGRAM_READ);
+		Program program = programReader.getProgramOfTemple(programUuid, templeUuid);
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
 	}
 }

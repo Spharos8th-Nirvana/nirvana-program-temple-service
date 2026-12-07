@@ -35,4 +35,12 @@ public class TempleInternalService {
 			.map(Temple::getCreatedBy)
 			.orElseThrow(() -> new BusinessException(TempleErrorCode.TEMPLE_NOT_FOUND));
 	}
+
+	// 운영자의 내 사찰 UUID. 사찰이 없으면 TEMPLE_NOT_FOUND
+	// [미구현] 지금은 사찰 등록자(OWNER)만 찾는다. 직원은 Member 소속 조회(MEM-21) 연동 후 찾는다 (#42)
+	public UUID getMyTempleUuid(UUID operatorUuid) {
+		return templeRepository.findFirstByCreatedByOrderByIdAsc(operatorUuid.toString())
+			.map(temple -> UUID.fromString(temple.getUuid()))
+			.orElseThrow(() -> new BusinessException(TempleErrorCode.TEMPLE_NOT_FOUND));
+	}
 }

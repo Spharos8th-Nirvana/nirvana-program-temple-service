@@ -4,6 +4,11 @@ package com.nirvana.programtemple.common.authorization;
 // Member 목록에 삭제가 없어서 삭제는 아래처럼 다른 작업으로 본다
 public enum OperatorAction {
 
+	// 조회. Member 기본 권한상 모든 역할이 가진다 (PRG-A-003)
+	TEMPLE_READ("templeRead"),
+	PROGRAM_READ("programRead"),
+	SCHEDULE_READ("scheduleRead"),
+
 	// 사찰 정보 수정·상태 변경은 OWNER 전용이다 (MEM-22, TEM-U-001)
 	TEMPLE_UPDATE("templeUpdate"),
 	// 사찰 삭제도 여기로 본다. 사찰은 지우지 않고 CLOSED 로 바꾼다 (decisions/0015)

@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.common.time.KstDateTimes;
@@ -27,6 +28,7 @@ public class ProgramScheduleQueryService {
 
 	private final ProgramScheduleRepository scheduleRepository;
 	private final ProgramReader programReader;
+	private final MyTempleResolver myTempleResolver;
 
 	// 사용자에게는 오늘 이후에 시작하는 회차만 보여준다 (12/02 결정)
 	// [임의] 기준은 날짜(오늘 포함). 오늘 이미 시작한 회차도 보인다
@@ -40,6 +42,16 @@ public class ProgramScheduleQueryService {
 
 	public PageResponse<ProgramScheduleResponse> listSchedules(UUID programUuid, PageQuery pageQuery) {
 		Program program = programReader.getProgram(programUuid);
+		return PageResponse.of(
+			scheduleRepository.findByProgram(program, pageQuery.toPageable(SCHEDULE_SORT)),
+			ProgramScheduleResponse::from);
+	}
+
+	// 운영자: 내 사찰 프로그램의 회차 목록. 모든 상태·지난 회차까지 본다 (#42)
+	public PageResponse<ProgramScheduleResponse> listMySchedules(UUID operatorUuid, UUID programUuid,
+		PageQuery pageQuery) {
+		UUID templeUuid = myTempleResolver.resolve(operatorUuid, OperatorAction.SCHEDULE_READ);
+		Program program = programReader.getProgramOfTemple(programUuid, templeUuid);
 		return PageResponse.of(
 			scheduleRepository.findByProgram(program, pageQuery.toPageable(SCHEDULE_SORT)),
 			ProgramScheduleResponse::from);

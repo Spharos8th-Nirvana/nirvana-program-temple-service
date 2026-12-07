@@ -33,7 +33,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 // 사찰 운영자: 프로그램 등록·수정·상태 변경·삭제, 일정표 교체
-// [미구현] 운영자가 자기 사찰의 프로그램을 판매 상태와 상관없이 조회하는 API. 권한 연결 때 함께 만든다 (12/02 결정)
+// 운영자 조회는 OperatorMyProgramController (#42)
 @RequireAccountType(AccountType.OPERATOR)
 @RestController
 @RequestMapping("/api/v1/programs")

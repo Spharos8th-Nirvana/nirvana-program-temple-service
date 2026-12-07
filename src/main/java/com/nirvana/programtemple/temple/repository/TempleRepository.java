@@ -17,6 +17,9 @@ public interface TempleRepository extends JpaRepository<Temple, Long> {
 
 	Optional<Temple> findByUuid(String uuid);
 
+	// 사찰 등록자(OWNER) 기준 내 사찰. 1인 1사찰이라 하나만 있다 (TEM-R-002)
+	Optional<Temple> findFirstByCreatedByOrderByIdAsc(String createdBy);
+
 	@Query("""
 		SELECT t FROM Temple t
 		WHERE (:region IS NULL OR t.region = :region)
