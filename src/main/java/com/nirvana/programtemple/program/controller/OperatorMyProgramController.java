@@ -8,10 +8,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.programtemple.common.auth.AccountType;
-import com.nirvana.programtemple.common.auth.CurrentAccount;
-import com.nirvana.programtemple.common.auth.LoginAccount;
-import com.nirvana.programtemple.common.auth.RequireAccountType;
+import com.nirvana.internalauth.AccountType;
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+import com.nirvana.internalauth.RequireAccountType;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.common.response.PageResponse;
