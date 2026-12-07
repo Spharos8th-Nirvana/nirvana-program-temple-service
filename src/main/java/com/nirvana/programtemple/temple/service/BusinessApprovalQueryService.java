@@ -37,9 +37,8 @@ public class BusinessApprovalQueryService {
 	public PageResponse<BusinessApprovalResponse> list(AdminBusinessApprovalSearchRequest condition,
 		PageQuery pageQuery) {
 		Pageable pageable = pageQuery.toPageable(ADMIN_LIST_SORT);
-		Page<BusinessApprovalRequest> page = condition.status() == null
-			? approvalRequestRepository.findAll(pageable)
-			: approvalRequestRepository.findByStatus(condition.status(), pageable);
+		Page<BusinessApprovalRequest> page = approvalRequestRepository.search(condition.status(),
+			condition.createdFromUtc(), condition.createdBeforeUtc(), condition.keywordPattern(), pageable);
 		return PageResponse.of(page, BusinessApprovalResponse::from);
 	}
 

@@ -37,6 +37,25 @@ class ProgramTest {
 	}
 
 	@Test
+	void suspendByAdmin_recordsReasonAndResumeClearsIt() {
+		Program program = program(START, null);
+		String adminUuid = UUID.randomUUID().toString();
+
+		program.suspendByAdmin("허위 정보 신고 확인", adminUuid);
+
+		assertThat(program.getAdminSuspended()).isTrue();
+		assertThat(program.getAdminSuspendReason()).isEqualTo("허위 정보 신고 확인");
+		assertThat(program.getAdminSuspendedBy()).isEqualTo(adminUuid);
+		assertThat(program.getAdminSuspendedAt()).isNotNull();
+
+		program.resumeByAdmin();
+
+		assertThat(program.getAdminSuspended()).isFalse();
+		assertThat(program.getAdminSuspendReason()).isNull();
+		assertThat(program.getAdminSuspendedAt()).isNull();
+	}
+
+	@Test
 	void changeStatus_blockedWhenAdminSuspended() {
 		Program program = program(START, null);
 		ReflectionTestUtils.setField(program, "adminSuspended", true);
