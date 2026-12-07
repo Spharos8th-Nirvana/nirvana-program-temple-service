@@ -12,6 +12,12 @@ public interface TempleClient {
 	// 사찰이 있고 프로그램을 등록할 수 있는 상태인지
 	boolean canHostPrograms(UUID templeUuid);
 
+	// 사용자에게 이 사찰의 프로그램을 보여도 되는지 (사찰 ACTIVE). 없는 사찰은 false
+	boolean sellsPrograms(UUID templeUuid);
+
+	// 프로그램을 보여도 되는 사찰 UUID 목록
+	List<String> findProgramSellingTempleUuids();
+
 	// 운영자의 내 사찰 UUID. 없으면 TEMPLE_NOT_FOUND
 	UUID getMyTempleUuid(UUID operatorUuid);
 

@@ -42,6 +42,10 @@ public interface TempleRepository extends JpaRepository<Temple, Long> {
 	List<String> findUuidsByRegionAndName(@Param("region") String region,
 		@Param("keywordPattern") String keywordPattern);
 
+	// 프로그램 노출용: 이 상태인 사찰 UUID (#21)
+	@Query("SELECT t.uuid FROM Temple t WHERE t.status = :status")
+	List<String> findUuidsByStatus(@Param("status") TempleStatus status);
+
 	// 유니크 키는 삭제된 행까지 막는다. 삭제 행을 거르는 엔티티 조건을 피하려고 네이티브로 센다
 	@Query(value = """
 		SELECT COUNT(*) FROM nirvana_temple.temples

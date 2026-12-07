@@ -26,6 +26,16 @@ public class LocalTempleClient implements TempleClient {
 	}
 
 	@Override
+	public boolean sellsPrograms(UUID templeUuid) {
+		return templeInternalService.sellsPrograms(templeUuid);
+	}
+
+	@Override
+	public List<String> findProgramSellingTempleUuids() {
+		return templeInternalService.findProgramSellingTempleUuids();
+	}
+
+	@Override
 	public UUID getMyTempleUuid(UUID operatorUuid) {
 		return templeInternalService.getMyTempleUuid(operatorUuid);
 	}

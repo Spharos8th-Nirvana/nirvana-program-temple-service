@@ -32,6 +32,20 @@ public class TempleInternalService {
 			.orElse(false);
 	}
 
+	// 사용자에게 이 사찰의 프로그램을 보여도 되는지 (#21)
+	public boolean sellsPrograms(UUID templeUuid) {
+		return templeRepository.findByUuid(templeUuid.toString())
+			.map(Temple::getStatus)
+			.map(TempleStatus::sellsPrograms)
+			.orElse(false);
+	}
+
+	// 프로그램을 보여도 되는 사찰 UUID. 사용자 프로그램 목록에서 거른다 (#21)
+	// [임의] 사찰 수가 적어 UUID 목록으로 넘긴다. 사찰 상태 사본(templeGates)이 생기면 프로그램 쪽 조건으로 바꾼다
+	public List<String> findProgramSellingTempleUuids() {
+		return templeRepository.findUuidsByStatus(TempleStatus.PROGRAM_SELLING_STATUS);
+	}
+
 	// 사찰 등록자(OWNER) 운영자 UUID. 사찰이 없으면 TEMPLE_NOT_FOUND
 	public String getOwnerUuid(UUID templeUuid) {
 		return templeRepository.findByUuid(templeUuid.toString())
