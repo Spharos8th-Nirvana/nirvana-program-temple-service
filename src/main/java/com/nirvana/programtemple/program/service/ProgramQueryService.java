@@ -108,7 +108,8 @@ public class ProgramQueryService {
 		UUID templeUuid = myTempleResolver.resolve(operatorUuid, OperatorAction.PROGRAM_READ);
 		Specification<Program> spec = Specification.allOf(
 			statusIn(condition.statuses()),
-			templeUuidEquals(templeUuid.toString()));
+			templeUuidEquals(templeUuid.toString()),
+			keywordMatches(condition.keywordPattern(), null));
 		return toSummaryPage(programRepository.findAll(spec, pageQuery.toPageable(LIST_SORT)));
 	}
 
