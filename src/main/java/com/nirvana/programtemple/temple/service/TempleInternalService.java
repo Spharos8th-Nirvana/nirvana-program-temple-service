@@ -1,11 +1,14 @@
 package com.nirvana.programtemple.temple.service;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
+import com.nirvana.programtemple.temple.dto.response.TempleBriefResponse;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
@@ -42,5 +45,20 @@ public class TempleInternalService {
 		return templeRepository.findFirstByCreatedByOrderByIdAsc(operatorUuid.toString())
 			.map(temple -> UUID.fromString(temple.getUuid()))
 			.orElseThrow(() -> new BusinessException(TempleErrorCode.TEMPLE_NOT_FOUND));
+	}
+
+	// 사찰 요약 여러 건. 없는(삭제된) 사찰은 빠진다
+	public List<TempleBriefResponse> getTempleBriefs(Collection<String> templeUuids) {
+		if (templeUuids.isEmpty()) {
+			return List.of();
+		}
+		return templeRepository.findAllByUuidIn(templeUuids).stream()
+			.map(TempleBriefResponse::from)
+			.toList();
+	}
+
+	// 지역·사찰명(LIKE 패턴) 조건에 맞는 사찰 UUID. 프로그램 검색에서 쓴다
+	public List<String> findTempleUuids(String region, String keywordPattern) {
+		return templeRepository.findUuidsByRegionAndName(region, keywordPattern);
 	}
 }

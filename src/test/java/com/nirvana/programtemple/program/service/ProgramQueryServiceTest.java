@@ -9,19 +9,31 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.ErrorCode;
+import com.nirvana.programtemple.common.request.PageQuery;
+import com.nirvana.programtemple.common.response.PageResponse;
+import com.nirvana.programtemple.program.client.TempleBrief;
+import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
+import com.nirvana.programtemple.program.dto.request.ProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
+import com.nirvana.programtemple.program.dto.response.ProgramSummaryResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
@@ -43,8 +55,45 @@ class ProgramQueryServiceTest {
 	@Mock
 	private MyTempleResolver myTempleResolver;
 
+	@Mock
+	private TempleClient templeClient;
+
 	@InjectMocks
 	private ProgramQueryService programQueryService;
+
+	// 프로그램 카드에 사찰명·지역을 붙인다. 키워드는 사찰명 검색용 사찰 UUID 를 먼저 받아 온다
+	@Test
+	void listOnSalePrograms_attachesTempleNameAndRegion() {
+		Program program = program();
+		given(templeClient.findTempleUuids(null, "%봉은%")).willReturn(List.of(MY_TEMPLE_UUID.toString()));
+		given(programRepository.findAll(ArgumentMatchers.<Specification<Program>>any(), any(Pageable.class)))
+			.willReturn(new PageImpl<>(List.of(program)));
+		given(templeClient.getTempleBriefs(Set.of(MY_TEMPLE_UUID.toString()))).willReturn(Map.of(
+			MY_TEMPLE_UUID.toString(),
+			new TempleBrief(MY_TEMPLE_UUID.toString(), "봉은사", "11", "서울 강남구", "02-000-0000")));
+
+		PageResponse<ProgramSummaryResponse> page = programQueryService.listOnSalePrograms(
+			new ProgramSearchRequest(null, null, "봉은", null, null, null, null, null), new PageQuery(0, 20));
+
+		assertThat(page.content()).singleElement().satisfies(summary -> {
+			assertThat(summary.templeName()).isEqualTo("봉은사");
+			assertThat(summary.region()).isEqualTo("11");
+		});
+	}
+
+	// 지역에 맞는 사찰이 없으면 빈 목록 조건으로 조회한다 (사찰 조회는 한 번만)
+	@Test
+	void listOnSalePrograms_regionWithoutTemplesStillQueries() {
+		given(templeClient.findTempleUuids("99", null)).willReturn(List.of());
+		given(programRepository.findAll(ArgumentMatchers.<Specification<Program>>any(), any(Pageable.class)))
+			.willReturn(new PageImpl<>(List.of()));
+		given(templeClient.getTempleBriefs(Set.of())).willReturn(Map.of());
+
+		PageResponse<ProgramSummaryResponse> page = programQueryService.listOnSalePrograms(
+			new ProgramSearchRequest(null, null, null, "99", null, null, null, null), new PageQuery(0, 20));
+
+		assertThat(page.content()).isEmpty();
+	}
 
 	@Test
 	void getMyProgram_returnsProgramOfMyTempleWithTimetables() {

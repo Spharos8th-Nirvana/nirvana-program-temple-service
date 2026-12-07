@@ -78,7 +78,7 @@ public class Program {
 
 	private Boolean adminSuspended;
 
-	// [미구현] 관리자 강제 중지 API. 지금은 조회만 한다
+	// 관리자 운영 중지 사유 (와이어프레임 관리자 5. 프로그램 관리 "조치 사유")
 	private String adminSuspendReason;
 
 	@Column(columnDefinition = ColumnTypes.UUID)
@@ -176,6 +176,22 @@ public class Program {
 		}
 		this.status = newStatus;
 		this.updatedBy = operatorUuid;
+	}
+
+	// 관리자 운영 중지. 판매 목록·신규 예약에서 빠진다. 기존 예약은 유지 (정책: 판매 중지는 신규 예약만 막는다)
+	public void suspendByAdmin(String reason, String adminUuid) {
+		this.adminSuspended = true;
+		this.adminSuspendReason = reason;
+		this.adminSuspendedBy = adminUuid;
+		this.adminSuspendedAt = UtcDateTimes.now();
+	}
+
+	// 관리자 운영 재개. 운영자가 켠 상태(ACTIVE)였다면 바로 다시 판매된다
+	public void resumeByAdmin() {
+		this.adminSuspended = false;
+		this.adminSuspendReason = null;
+		this.adminSuspendedBy = null;
+		this.adminSuspendedAt = null;
 	}
 
 	public void delete(String operatorUuid) {

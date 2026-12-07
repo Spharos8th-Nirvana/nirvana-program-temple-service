@@ -8,6 +8,7 @@ public record TempleSummaryResponse(
 	String name,
 	String region,
 	String address,
+	String contactNumber,
 	TempleStatus status
 ) {
 
@@ -17,6 +18,7 @@ public record TempleSummaryResponse(
 			temple.getName(),
 			temple.getRegion(),
 			temple.getAddress(),
+			temple.getContactNumber(),
 			temple.getStatus());
 	}
 }

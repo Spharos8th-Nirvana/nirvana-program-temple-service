@@ -13,6 +13,7 @@ import com.nirvana.internalauth.RequireAccountType;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.common.response.PageResponse;
+import com.nirvana.programtemple.program.dto.request.ScheduleSearchRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
 import com.nirvana.programtemple.program.service.ProgramScheduleQueryService;
 
@@ -32,7 +33,8 @@ public class AdminProgramScheduleController {
 	@GetMapping
 	public ApiResponse<PageResponse<ProgramScheduleResponse>> listSchedules(
 		@PathVariable UUID programUuid,
+		@Valid @ModelAttribute ScheduleSearchRequest condition,
 		@Valid @ModelAttribute PageQuery pageQuery) {
-		return ApiResponse.success(scheduleQueryService.listSchedules(programUuid, pageQuery));
+		return ApiResponse.success(scheduleQueryService.listSchedules(programUuid, condition, pageQuery));
 	}
 }

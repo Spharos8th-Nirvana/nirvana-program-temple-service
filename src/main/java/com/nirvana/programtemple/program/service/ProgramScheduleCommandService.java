@@ -1,5 +1,8 @@
 package com.nirvana.programtemple.program.service;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -12,8 +15,10 @@ import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramScheduleStatusRequest;
 import com.nirvana.programtemple.program.dto.request.CreateProgramScheduleRequest;
+import com.nirvana.programtemple.program.dto.request.CreateRecurringSchedulesRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramScheduleRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
+import com.nirvana.programtemple.program.dto.response.RecurringSchedulesResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ScheduleSlot;
@@ -41,8 +46,45 @@ public class ProgramScheduleCommandService {
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_CREATE);
 		ProgramSchedule schedule = request.toEntity(program, operatorUuid.toString());
 		validateNotPast(schedule.getSlot());
+		validateInProgramPeriod(program, schedule.getSlot());
 		validateSlotAvailable(program, schedule.getSlotLock());
 		return ProgramScheduleResponse.from(scheduleRepository.save(schedule));
+	}
+
+	// 반복 등록 (와이어프레임 Op4). 같은 시작 시각 회차가 이미 있거나 지난 시각인 날은 건너뛴다
+	// 운영 기간을 벗어나는 날이 하나라도 있으면 전부 만들지 않는다 (반복 종료일을 잘못 고른 것으로 본다)
+	@ProgramTransactional
+	public RecurringSchedulesResponse createRecurringSchedules(UUID programUuid,
+		CreateRecurringSchedulesRequest request, UUID operatorUuid) {
+		Program program = programReader.getProgram(programUuid);
+		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_CREATE);
+		List<LocalDate> startDates = request.startDates();
+		if (startDates.size() > CreateRecurringSchedulesRequest.MAX_OCCURRENCES) {
+			throw new BusinessException(ProgramErrorCode.TOO_MANY_RECURRING_SCHEDULES);
+		}
+
+		List<ProgramSchedule> toCreate = new ArrayList<>();
+		List<LocalDate> skippedDates = new ArrayList<>();
+		for (LocalDate startDate : startDates) {
+			ScheduleSlot slot = ScheduleSlot.of(startDate, startDate.plusDays(request.nights()),
+				request.startTime(), request.endTime());
+			validateInProgramPeriod(program, slot);
+			if (slot.startsBefore(KstDateTimes.now())
+				|| scheduleRepository.existsByProgramAndSlotLock(program, slot.toSlotLock())) {
+				skippedDates.add(startDate);
+				continue;
+			}
+			toCreate.add(ProgramSchedule.builder()
+				.program(program)
+				.slot(slot)
+				.maxCapacity(request.maxCapacity())
+				.createdBy(operatorUuid.toString())
+				.build());
+		}
+		List<ProgramScheduleResponse> created = scheduleRepository.saveAll(toCreate).stream()
+			.map(ProgramScheduleResponse::from)
+			.toList();
+		return new RecurringSchedulesResponse(created, skippedDates);
 	}
 
 	// 예약이 있는 회차는 날짜·정원을 바꿀 수 없다 (12/02 결정)
@@ -57,6 +99,7 @@ public class ProgramScheduleCommandService {
 		ScheduleSlot newSlot = request.applyTo(schedule.getSlot());
 		if (!newSlot.equals(schedule.getSlot())) {
 			validateNotPast(newSlot);
+			validateInProgramPeriod(program, newSlot);
 		}
 		if (!newSlot.toSlotLock().equals(schedule.getSlotLock())) {
 			validateSlotAvailable(program, newSlot.toSlotLock());
@@ -100,6 +143,17 @@ public class ProgramScheduleCommandService {
 	private void validateNotPast(ScheduleSlot slot) {
 		if (slot.startsBefore(KstDateTimes.now())) {
 			throw new BusinessException(ProgramErrorCode.SCHEDULE_IN_PAST);
+		}
+	}
+
+	// 회차 입실일은 프로그램 운영 기간 안이어야 한다 (와이어프레임 Op4 논의 3, PRG-P-017 입실일 기준)
+	// 프로그램 시작일·종료일이 비어 있으면(상시) 그쪽은 막지 않는다
+	private void validateInProgramPeriod(Program program, ScheduleSlot slot) {
+		LocalDate startDate = slot.getOperationStartDate();
+		boolean beforeStart = program.getStartDate() != null && startDate.isBefore(program.getStartDate());
+		boolean afterEnd = program.getEndDate() != null && startDate.isAfter(program.getEndDate());
+		if (beforeStart || afterEnd) {
+			throw new BusinessException(ProgramErrorCode.SCHEDULE_OUT_OF_PROGRAM_PERIOD);
 		}
 	}
 
