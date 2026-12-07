@@ -59,6 +59,9 @@ public class Program {
 	@Column(columnDefinition = ColumnTypes.TEXT)
 	private String description;
 
+	// 한 줄 소개 (12/2 결정, 상세 화면용)
+	private String summary;
+
 	private Integer adultPrice;
 
 	private Integer youthPrice;
@@ -94,6 +97,13 @@ public class Program {
 	@Column(columnDefinition = ColumnTypes.TEXT)
 	private String rules;
 
+	// 준비물 (12/2 결정)
+	@Column(columnDefinition = ColumnTypes.TEXT)
+	private String preparation;
+
+	// 문의 이메일. 공개 상세에 노출되므로 사찰 공용 주소를 권장한다 (12/2 결정)
+	private String contactEmail;
+
 	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
 	private String createdBy;
 
@@ -111,14 +121,18 @@ public class Program {
 	private Integer version;
 
 	@Builder
-	private Program(String templeUuid, String name, ProgramCategory category, String description,
+	private Program(String templeUuid, String name, ProgramCategory category, String description, String summary,
 		Integer adultPrice, Integer youthPrice, Integer nights, String dietType, Boolean languageSupport,
-		String intensity, LocalDate startDate, LocalDate endDate, String rules, String createdBy) {
+		String intensity, LocalDate startDate, LocalDate endDate, String rules, String preparation,
+		String contactEmail, String createdBy) {
 		this.uuid = UUID.randomUUID().toString();
 		this.templeUuid = templeUuid;
 		this.name = name;
 		this.category = category;
 		this.description = description;
+		this.summary = summary;
+		this.preparation = preparation;
+		this.contactEmail = contactEmail;
 		this.adultPrice = adultPrice;
 		this.youthPrice = youthPrice;
 		this.nights = orKeep(nights, DEFAULT_NIGHTS);
@@ -148,6 +162,9 @@ public class Program {
 		this.startDate = orKeep(change.startDate(), startDate);
 		this.endDate = change.clearEndDate() ? null : orKeep(change.endDate(), endDate);
 		this.rules = orKeep(change.rules(), rules);
+		this.summary = orKeep(change.summary(), summary);
+		this.preparation = orKeep(change.preparation(), preparation);
+		this.contactEmail = orKeep(change.contactEmail(), contactEmail);
 		this.updatedBy = operatorUuid;
 		validatePeriod();
 	}

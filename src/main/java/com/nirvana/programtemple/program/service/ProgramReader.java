@@ -1,22 +1,26 @@
 package com.nirvana.programtemple.program.service;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.program.dto.response.ProgramTimetableResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
+import com.nirvana.programtemple.program.repository.ProgramTimetableRepository;
 
 import lombok.RequiredArgsConstructor;
 
-// 프로그램 한 건을 찾고, 없으면 PROGRAM_NOT_FOUND 를 던진다
+// 프로그램 한 건을 찾고, 없으면 PROGRAM_NOT_FOUND 를 던진다. 상세 응답에 붙일 일정표도 읽는다
 @Component
 @RequiredArgsConstructor
 public class ProgramReader {
 
 	private final ProgramRepository programRepository;
+	private final ProgramTimetableRepository timetableRepository;
 
 	public Program getProgram(UUID programUuid) {
 		return programRepository.findByUuid(programUuid.toString())
@@ -27,5 +31,11 @@ public class ProgramReader {
 	public Program getOnSaleProgram(UUID programUuid) {
 		return programRepository.findOnSaleByUuid(programUuid.toString())
 			.orElseThrow(() -> new BusinessException(ProgramErrorCode.PROGRAM_NOT_FOUND));
+	}
+
+	// 프로그램 공통 일정표. 일차 → 시작 시각 순
+	public List<ProgramTimetableResponse> getTimetables(Program program) {
+		return ProgramTimetableResponse.listOf(
+			timetableRepository.findByProgramAndScheduleIsNullOrderByDayNoAscStartTimeAsc(program));
 	}
 }

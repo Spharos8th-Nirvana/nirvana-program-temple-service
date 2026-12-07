@@ -51,19 +51,21 @@ class ProgramTest {
 	void updateInfo_keepsFieldsNotGiven() {
 		Program program = program(START, null);
 		ProgramInfoChange change = new ProgramInfoChange(null, null, null, 50000, null, null, null, null, null,
-			null, null, false, null);
+			null, null, false, null, "한 줄 소개", null, null);
 
 		program.updateInfo(change, OPERATOR_UUID);
 
 		assertThat(program.getAdultPrice()).isEqualTo(50000);
 		assertThat(program.getName()).isEqualTo("템플스테이");
+		assertThat(program.getSummary()).isEqualTo("한 줄 소개");
+		assertThat(program.getContactEmail()).isNull();
 	}
 
 	@Test
 	void updateInfo_clearEndDateMakesProgramPermanent() {
 		Program program = program(START, START.plusMonths(1));
 		ProgramInfoChange change = new ProgramInfoChange(null, null, null, null, null, null, null, null, null,
-			null, null, true, null);
+			null, null, true, null, null, null, null);
 
 		program.updateInfo(change, OPERATOR_UUID);
 

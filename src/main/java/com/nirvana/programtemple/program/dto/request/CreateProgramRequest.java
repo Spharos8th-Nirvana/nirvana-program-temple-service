@@ -9,6 +9,7 @@ import com.nirvana.programtemple.common.request.InputLimits;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,7 +30,10 @@ public record CreateProgramRequest(
 	@Size(max = INTENSITY_MAX) String intensity,
 	LocalDate startDate,
 	LocalDate endDate,
-	@NotBlank @Size(max = InputLimits.TEXT_MAX_LENGTH) String rules
+	@NotBlank @Size(max = InputLimits.TEXT_MAX_LENGTH) String rules,
+	@Size(max = SUMMARY_MAX) String summary,
+	@Size(max = InputLimits.TEXT_MAX_LENGTH) String preparation,
+	@Email @Size(max = CONTACT_EMAIL_MAX) String contactEmail
 ) {
 
 	public Program toEntity(String operatorUuid) {
@@ -47,6 +51,9 @@ public record CreateProgramRequest(
 			.startDate(startDate)
 			.endDate(endDate)
 			.rules(rules)
+			.summary(summary)
+			.preparation(preparation)
+			.contactEmail(contactEmail)
 			.createdBy(operatorUuid)
 			.build();
 	}
