@@ -61,6 +61,12 @@ class ProgramCommandServiceTest {
 	@Mock
 	private ScheduleBookingClient bookingClient;
 
+	@Mock
+	private ScheduleSaleTracker saleTracker;
+
+	@Mock
+	private ProgramEventRecorder eventRecorder;
+
 	@InjectMocks
 	private ProgramCommandService programCommandService;
 
@@ -154,6 +160,8 @@ class ProgramCommandServiceTest {
 			OPERATOR_UUID);
 
 		assertThat(program.getStatus()).isEqualTo(ProgramStatus.SUSPENDED);
+		verify(saleTracker).publishChanges(any());
+		verify(eventRecorder).recordProgramStatusChanged(program);
 	}
 
 	@Test

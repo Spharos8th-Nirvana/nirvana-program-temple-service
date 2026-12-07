@@ -100,11 +100,13 @@ public class ProgramSchedule {
 	}
 
 	public void changeStatus(ProgramScheduleStatus newStatus, String operatorUuid) {
-		if (status.isSellable() != newStatus.isSellable()) {
-			this.saleVersion++;
-		}
 		this.status = newStatus;
 		this.updatedBy = operatorUuid;
+	}
+
+	// 최종 판매 가능 여부(ScheduleSale)가 바뀔 때만 올린다 (PRG-X-014). 판단은 프로그램·사찰 조건까지 보는 서비스가 한다
+	public void increaseSaleVersion() {
+		this.saleVersion++;
 	}
 
 	// DDL CK_programSchedules_slotLock: 지운 회차는 slotLock 이 null 이어야 한다

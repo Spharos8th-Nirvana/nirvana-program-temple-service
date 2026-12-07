@@ -69,6 +69,9 @@ class TempleCommandServiceTest {
 	@Mock
 	private ApplicationEventPublisher eventPublisher;
 
+	@Mock
+	private TempleEventRecorder eventRecorder;
+
 	@InjectMocks
 	private TempleCommandService templeCommandService;
 
@@ -83,6 +86,8 @@ class TempleCommandServiceTest {
 		assertThat(response.status()).isEqualTo(TempleStatus.PREPARING);
 		assertThat(response.createdAt()).isNotNull();
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
+		// Member 가 OWNER 소속을 만들 TempleUpserted 를 같은 트랜잭션의 outbox 에 남긴다 (#37)
+		verify(eventRecorder).recordUpserted(any(Temple.class));
 	}
 
 	@Test
@@ -138,6 +143,7 @@ class TempleCommandServiceTest {
 		assertThat(temple.getStatus()).isEqualTo(TempleStatus.ACTIVE);
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
 		verify(eventPublisher).publishEvent(any(TempleChanged.class));
+		verify(eventRecorder).recordStatusChanged(temple, TempleStatus.PREPARING);
 	}
 
 	@Test

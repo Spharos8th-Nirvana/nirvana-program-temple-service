@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.nirvana.programtemple.program.entity.TempleGate;
 import com.nirvana.programtemple.program.entity.TempleGateStatus;
 import com.nirvana.programtemple.program.repository.TempleGateRepository;
+import com.nirvana.programtemple.program.service.ScheduleSaleTracker;
 import com.nirvana.programtemple.temple.event.TempleChanged;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +29,9 @@ class TempleGateSynchronizerTest {
 
 	@Mock
 	private TempleGateRepository gateRepository;
+
+	@Mock
+	private ScheduleSaleTracker saleTracker;
 
 	@InjectMocks
 	private TempleGateSynchronizer synchronizer;

@@ -64,6 +64,12 @@ class ProgramScheduleCommandServiceTest {
 	@Mock
 	private ConcurrentCapacityValidator capacityValidator;
 
+	@Mock
+	private ScheduleSaleTracker saleTracker;
+
+	@Mock
+	private ProgramEventRecorder eventRecorder;
+
 	@InjectMocks
 	private ProgramScheduleCommandService scheduleCommandService;
 
@@ -88,6 +94,8 @@ class ProgramScheduleCommandServiceTest {
 
 		assertThat(response.startTime()).isEqualTo(TWO_PM);
 		assertThat(response.maxCapacity()).isEqualTo(20);
+		verify(eventRecorder).recordScheduleCreated(any(ProgramSchedule.class), any());
+		verify(eventRecorder).recordScheduleUpserted(any(ProgramSchedule.class));
 	}
 
 	@Test

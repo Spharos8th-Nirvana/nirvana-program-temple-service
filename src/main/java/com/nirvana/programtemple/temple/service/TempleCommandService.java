@@ -25,8 +25,8 @@ import lombok.RequiredArgsConstructor;
 
 // 사찰 등록·수정·상태 변경·삭제
 // [권한] 수정·상태 변경·삭제는 OperatorPermissionChecker 로 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
-// [미구현] 변경마다 outboxEvents 에 TempleUpserted·TempleStatusChanged 를 같이 저장해야 한다 (Kafka 연결 후)
-// 그 전까지는 등록·수정·상태 변경 뒤 TempleChanged 를 앱 안 이벤트로 보내 templeGates 사본을 맞춘다 (#22)
+// 등록·수정은 TempleUpserted, 상태 변경은 TempleStatusChanged 를 같은 트랜잭션의 outboxEvents 에 저장한다 (#37, #55)
+// [미구현] Kafka 발행기가 없어 outbox 에 쌓이기만 한다. 그 전까지 프로그램 쪽 templeGates 사본은 앱 안 이벤트(TempleChanged)로 맞춘다 (#22)
 @Service
 @RequiredArgsConstructor
 public class TempleCommandService {
@@ -39,6 +39,7 @@ public class TempleCommandService {
 	private final BusinessApprovalReader approvalReader;
 	private final OperatorPermissionChecker permissionChecker;
 	private final ApplicationEventPublisher eventPublisher;
+	private final TempleEventRecorder eventRecorder;
 
 	@TempleTransactional
 	public TempleDetailResponse createTemple(CreateTempleRequest request, UUID operatorUuid) {
@@ -50,6 +51,7 @@ public class TempleCommandService {
 		Temple temple = templeRepository.save(request.toEntity(operatorUuid.toString(), approvalRequestUuid));
 		statusHistoryRepository.save(
 			TempleStatusHistory.byOwner(temple.getId(), null, temple.getStatus(), operatorUuid.toString()));
+		eventRecorder.recordUpserted(temple);
 		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return TempleDetailResponse.from(temple);
 	}
@@ -64,6 +66,7 @@ public class TempleCommandService {
 		temple.updateInfo(request.toChange(), operatorUuid.toString());
 		// 응답에 새 updatedAt 을 담으려고 변경을 바로 내보낸다
 		templeRepository.flush();
+		eventRecorder.recordUpserted(temple);
 		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return TempleDetailResponse.from(temple);
 	}
@@ -86,6 +89,7 @@ public class TempleCommandService {
 		statusHistoryRepository.save(
 			TempleStatusHistory.byOwner(temple.getId(), previousStatus, newStatus, operatorUuid.toString()));
 		templeRepository.flush();
+		eventRecorder.recordStatusChanged(temple, previousStatus);
 		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return TempleDetailResponse.from(temple);
 	}
