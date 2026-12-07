@@ -1,9 +1,14 @@
 package com.nirvana.programtemple.program.client;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import com.nirvana.programtemple.temple.dto.response.TempleBriefResponse;
 import com.nirvana.programtemple.temple.service.TempleInternalService;
 
 import lombok.RequiredArgsConstructor;
@@ -23,5 +28,19 @@ public class LocalTempleClient implements TempleClient {
 	@Override
 	public UUID getMyTempleUuid(UUID operatorUuid) {
 		return templeInternalService.getMyTempleUuid(operatorUuid);
+	}
+
+	@Override
+	public Map<String, TempleBrief> getTempleBriefs(Collection<String> templeUuids) {
+		return templeInternalService.getTempleBriefs(templeUuids).stream()
+			.collect(Collectors.toMap(
+				TempleBriefResponse::templeUuid,
+				temple -> new TempleBrief(temple.templeUuid(), temple.name(), temple.region(), temple.address(),
+					temple.contactNumber())));
+	}
+
+	@Override
+	public List<String> findTempleUuids(String region, String keywordPattern) {
+		return templeInternalService.findTempleUuids(region, keywordPattern);
 	}
 }

@@ -39,7 +39,7 @@ public class TempleQueryService {
 
 	public PageResponse<TempleSummaryResponse> listPublicTemples(TempleSearchRequest condition, PageQuery pageQuery) {
 		return PageResponse.of(
-			templeRepository.searchTemples(condition.region(), TempleStatus.PUBLIC_STATUSES,
+			templeRepository.searchTemples(condition.region(), condition.keywordPattern(), TempleStatus.PUBLIC_STATUSES,
 				pageQuery.toPageable(condition.sort().getSort())),
 			TempleSummaryResponse::from);
 	}
@@ -50,7 +50,7 @@ public class TempleQueryService {
 
 	public PageResponse<TempleSummaryResponse> listTemples(AdminTempleSearchRequest condition, PageQuery pageQuery) {
 		return PageResponse.of(
-			templeRepository.searchTemples(condition.region(), condition.statuses(),
+			templeRepository.searchTemples(condition.region(), condition.keywordPattern(), condition.statuses(),
 				pageQuery.toPageable(ADMIN_LIST_SORT)),
 			TempleSummaryResponse::from);
 	}
