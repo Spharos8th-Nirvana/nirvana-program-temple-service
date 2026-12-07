@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.response.ProgramTimetableResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
@@ -21,16 +22,23 @@ public class ProgramReader {
 
 	private final ProgramRepository programRepository;
 	private final ProgramTimetableRepository timetableRepository;
+	private final TempleClient templeClient;
 
 	public Program getProgram(UUID programUuid) {
 		return programRepository.findByUuid(programUuid.toString())
 			.orElseThrow(() -> new BusinessException(ProgramErrorCode.PROGRAM_NOT_FOUND));
 	}
 
-	// [미구현] 사찰이 공개 상태인지도 봐야 한다. templeGates 사본이 생기면 조건에 더한다
+	// 사용자에게 보이는 프로그램: 판매 중이고 사찰도 ACTIVE (#21, 12/07 결정)
+	// 하나라도 아니면 있는지도 알리지 않으려고 PROGRAM_NOT_FOUND 로 답한다
+	// 종료일이 지난 프로그램도 보여 준다. 회차가 없어 예약만 안 된다 (12/07 결정)
 	public Program getOnSaleProgram(UUID programUuid) {
-		return programRepository.findOnSaleByUuid(programUuid.toString())
+		Program program = programRepository.findOnSaleByUuid(programUuid.toString())
 			.orElseThrow(() -> new BusinessException(ProgramErrorCode.PROGRAM_NOT_FOUND));
+		if (!templeClient.sellsPrograms(UUID.fromString(program.getTempleUuid()))) {
+			throw new BusinessException(ProgramErrorCode.PROGRAM_NOT_FOUND);
+		}
+		return program;
 	}
 
 	// 프로그램 공통 일정표. 일차 → 시작 시각 순

@@ -70,8 +70,12 @@ public class ProgramQueryService {
 		List<String> keywordTempleUuids = keywordPattern == null ? null
 			: templeClient.findTempleUuids(null, keywordPattern);
 
+		// 노출 조건: 판매 중, 사찰 ACTIVE. 종료일이 지난 프로그램도 보여 준다 (#21, 12/07 결정)
+		List<String> sellingTempleUuids = templeClient.findProgramSellingTempleUuids();
+
 		Specification<Program> spec = Specification.allOf(
 			onSale(),
+			templeUuidIn(sellingTempleUuids),
 			templeUuidEquals(condition.templeUuidText()),
 			categoryEquals(condition.category()),
 			languageSupportEquals(condition.languageSupport()),
