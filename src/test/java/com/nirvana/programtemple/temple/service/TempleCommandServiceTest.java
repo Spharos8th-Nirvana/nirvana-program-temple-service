@@ -17,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
@@ -33,6 +34,7 @@ import com.nirvana.programtemple.temple.entity.RegistrationType;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.entity.TempleStatusHistory;
+import com.nirvana.programtemple.temple.event.TempleChanged;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 import com.nirvana.programtemple.temple.repository.TempleStatusHistoryRepository;
@@ -63,6 +65,9 @@ class TempleCommandServiceTest {
 
 	@Mock
 	private OperatorPermissionChecker permissionChecker;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private TempleCommandService templeCommandService;
@@ -113,6 +118,9 @@ class TempleCommandServiceTest {
 		assertThat(response.address()).isEqualTo(temple.getAddress());
 		assertThat(response.maxConcurrentCapacity()).isEqualTo(30);
 		assertThat(temple.getUpdatedBy()).isEqualTo(OPERATOR_UUID.toString());
+		// 바뀐 한도를 프로그램 쪽 templeGates 사본이 받을 수 있게 알린다 (#22)
+		verify(eventPublisher).publishEvent(
+			new TempleChanged(temple.getUuid(), "새 이름", "PREPARING", false, 30, 0));
 	}
 
 	@Test
@@ -123,11 +131,13 @@ class TempleCommandServiceTest {
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
 			new ChangeTempleStatusRequest(TempleStatus.PREPARING), OPERATOR_UUID);
 		verify(statusHistoryRepository, never()).save(any());
+		verify(eventPublisher, never()).publishEvent(any(Object.class));
 
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
 			new ChangeTempleStatusRequest(TempleStatus.ACTIVE), OPERATOR_UUID);
 		assertThat(temple.getStatus()).isEqualTo(TempleStatus.ACTIVE);
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
+		verify(eventPublisher).publishEvent(any(TempleChanged.class));
 	}
 
 	@Test

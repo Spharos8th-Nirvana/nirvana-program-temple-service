@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -60,6 +61,9 @@ class ProgramScheduleCommandServiceTest {
 	@Mock
 	private OperatorPermissionChecker permissionChecker;
 
+	@Mock
+	private ConcurrentCapacityValidator capacityValidator;
+
 	@InjectMocks
 	private ProgramScheduleCommandService scheduleCommandService;
 
@@ -84,6 +88,20 @@ class ProgramScheduleCommandServiceTest {
 
 		assertThat(response.startTime()).isEqualTo(TWO_PM);
 		assertThat(response.maxCapacity()).isEqualTo(20);
+	}
+
+	@Test
+	void createSchedule_rejectsWhenTempleCapacityExceeded() {
+		given(programReader.getProgram(any())).willReturn(program);
+		willThrow(new BusinessException(ProgramErrorCode.CONCURRENT_CAPACITY_EXCEEDED))
+			.given(capacityValidator).validate(eq(program.getTempleUuid()), anyList());
+
+		assertThatThrownBy(() -> scheduleCommandService.createSchedule(UUID.randomUUID(),
+			new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.CONCURRENT_CAPACITY_EXCEEDED);
+		verify(scheduleRepository, never()).save(any());
 	}
 
 	@Test

@@ -68,8 +68,23 @@ public class ScheduleSlot {
 		return startDateTime().isBefore(dateTime);
 	}
 
-	private LocalDateTime startDateTime() {
+	// 회차가 사찰을 점유하는 구간은 입실일 시작 시각부터 퇴실일 끝 시각까지 (숙박형 점유 정책)
+	// 한쪽이 끝나는 시각에 다른 쪽이 시작하면 겹치지 않는다 (D-01 B)
+	public boolean overlaps(ScheduleSlot other) {
+		return startDateTime().isBefore(other.endDateTime()) && other.startDateTime().isBefore(endDateTime());
+	}
+
+	// 시각 at 에 이 회차가 사찰을 점유하고 있는지 (시작 포함, 끝 제외)
+	public boolean occupiesAt(LocalDateTime at) {
+		return !at.isBefore(startDateTime()) && at.isBefore(endDateTime());
+	}
+
+	public LocalDateTime startDateTime() {
 		return LocalDateTime.of(operationStartDate, startTime);
+	}
+
+	public LocalDateTime endDateTime() {
+		return LocalDateTime.of(operationEndDate, endTime);
 	}
 
 	private void validate() {
