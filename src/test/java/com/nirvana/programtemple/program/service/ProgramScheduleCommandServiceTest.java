@@ -3,15 +3,19 @@ package com.nirvana.programtemple.program.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -26,8 +30,10 @@ import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramScheduleRequest;
+import com.nirvana.programtemple.program.dto.request.CreateRecurringSchedulesRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramScheduleRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
+import com.nirvana.programtemple.program.dto.response.RecurringSchedulesResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
@@ -180,5 +186,64 @@ class ProgramScheduleCommandServiceTest {
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
 		assertThat(schedule.getDeletedAt()).isNull();
+	}
+
+	// 2027-01-01(금)부터 01-29까지 매주 금요일 → 1/1, 1/8, 1/15, 1/22, 1/29. 1/8 은 이미 있어서 건너뛴다
+	@Test
+	void createRecurringSchedules_createsEachWeekdayAndSkipsExistingSlot() {
+		given(programReader.getProgram(any())).willReturn(program);
+		given(scheduleRepository.existsByProgramAndSlotLock(any(), anyString()))
+			.willAnswer(invocation -> "2027-01-08T14:00:00".equals(invocation.getArgument(1)));
+		given(scheduleRepository.saveAll(anyList())).willAnswer(invocation -> invocation.getArgument(0));
+
+		RecurringSchedulesResponse response = scheduleCommandService.createRecurringSchedules(UUID.randomUUID(),
+			new CreateRecurringSchedulesRequest(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 2), TWO_PM, SIX_PM,
+				20, Set.of(DayOfWeek.FRIDAY), LocalDate.of(2027, 1, 29)),
+			OPERATOR_UUID);
+
+		assertThat(response.created()).extracting(ProgramScheduleResponse::operationStartDate)
+			.containsExactly(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 22),
+				LocalDate.of(2027, 1, 29));
+		// 1박 회차라 퇴실일은 입실일 다음 날
+		assertThat(response.created()).extracting(ProgramScheduleResponse::operationEndDate)
+			.contains(LocalDate.of(2027, 1, 16));
+		assertThat(response.skippedDates()).containsExactly(LocalDate.of(2027, 1, 8));
+	}
+
+	@Test
+	void createRecurringSchedules_rejectsMoreThanLimit() {
+		given(programReader.getProgram(any())).willReturn(program);
+
+		assertThatThrownBy(() -> scheduleCommandService.createRecurringSchedules(UUID.randomUUID(),
+			new CreateRecurringSchedulesRequest(DAY, DAY, TWO_PM, SIX_PM, 20, EnumSet.allOf(DayOfWeek.class),
+				DAY.plusDays(CreateRecurringSchedulesRequest.MAX_OCCURRENCES)),
+			OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.TOO_MANY_RECURRING_SCHEDULES);
+		verify(scheduleRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	void createSchedule_rejectsStartDateOutsideProgramPeriod() {
+		Program periodProgram = Program.builder()
+			.templeUuid(UUID.randomUUID().toString())
+			.name("겨울 템플스테이")
+			.category(ProgramCategory.OVERNIGHT)
+			.adultPrice(60000)
+			.youthPrice(40000)
+			.rules("이용규칙")
+			.startDate(LocalDate.of(2027, 1, 1))
+			.endDate(LocalDate.of(2027, 1, 5))
+			.createdBy(OPERATOR_UUID.toString())
+			.build();
+		given(programReader.getProgram(any())).willReturn(periodProgram);
+
+		assertThatThrownBy(() -> scheduleCommandService.createSchedule(UUID.randomUUID(),
+			new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.SCHEDULE_OUT_OF_PROGRAM_PERIOD);
+		verify(scheduleRepository, never()).save(any());
 	}
 }
