@@ -1,6 +1,11 @@
 package com.nirvana.programtemple.common.auth;
 
+import com.nirvana.internalauth.AccountType;
+import com.nirvana.internalauth.InternalAuthConfiguration;
+import com.nirvana.internalauth.InternalAuthFilter;
+
 import java.util.List;
+import java.util.ArrayList;
 import java.util.UUID;
 
 import org.springframework.context.support.StaticApplicationContext;
@@ -8,6 +13,7 @@ import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 
 // standalone MockMvc 는 Spring 설정(InternalAuthConfiguration)을 읽지 않는다.
@@ -34,11 +40,20 @@ public final class InternalAuthTestSupport {
 	}
 
 	public static HandlerInterceptor accountTypeInterceptor() {
-		return new InternalAuthConfiguration.AccountTypeInterceptor(new EndpointAccessPolicyResolver());
+		return new AuthenticationInterceptors().first();
 	}
 
 	public static HandlerMethodArgumentResolver loginAccountResolver() {
-		return new InternalAuthConfiguration.LoginAccountResolver();
+		List<HandlerMethodArgumentResolver> resolvers = new ArrayList<>();
+		new InternalAuthConfiguration().addArgumentResolvers(resolvers);
+		return resolvers.getFirst();
+	}
+
+	private static class AuthenticationInterceptors extends InterceptorRegistry {
+		HandlerInterceptor first() {
+			new InternalAuthConfiguration().addInterceptors(this);
+			return (HandlerInterceptor) getInterceptors().getFirst();
+		}
 	}
 
 	// Gateway 를 거쳐 로그인한 요청: 시크릿 + 계정 UUID + 계정 유형

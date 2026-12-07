@@ -16,7 +16,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import com.nirvana.programtemple.common.auth.InternalAuthException;
+import com.nirvana.internalauth.InternalAuthException;
 import com.nirvana.programtemple.common.response.ApiError;
 import com.nirvana.programtemple.common.response.ApiError.FieldErrorDetail;
 import com.nirvana.programtemple.common.response.ApiResponse;
