@@ -14,6 +14,7 @@ public enum ProgramErrorCode implements ErrorCode {
 	PROGRAM_NOT_FOUND(HttpStatus.NOT_FOUND, "프로그램을 찾을 수 없습니다."),
 	INVALID_PROGRAM_PERIOD(HttpStatus.BAD_REQUEST, "운영 종료일은 시작일보다 빠를 수 없습니다."),
 	PROGRAM_ADMIN_SUSPENDED(HttpStatus.CONFLICT, "관리자가 중지한 프로그램은 다시 판매할 수 없습니다."),
+	PROGRAM_HAS_ONGOING_BOOKINGS(HttpStatus.CONFLICT, "진행 중인 예약이 있어 판매를 중지할 수 없습니다."),
 	PROGRAM_HAS_SCHEDULES(HttpStatus.CONFLICT, "회차가 남아 있는 프로그램은 삭제할 수 없습니다."),
 	SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "회차를 찾을 수 없습니다."),
 	INVALID_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "회차의 끝 날짜·시각은 시작보다 빠를 수 없습니다."),

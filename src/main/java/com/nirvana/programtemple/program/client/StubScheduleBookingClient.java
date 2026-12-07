@@ -17,4 +17,10 @@ public class StubScheduleBookingClient implements ScheduleBookingClient {
 		log.warn("Booking API not connected. Assuming no bookings for schedule {}", scheduleUuid);
 		return false;
 	}
+
+	@Override
+	public boolean hasOngoingBookings(UUID programUuid) {
+		log.warn("Booking API not connected. Assuming no ongoing bookings for program {}", programUuid);
+		return false;
+	}
 }
