@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.programtemple.common.auth.PublicAccess;
+import com.nirvana.internalauth.PublicAccess;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.temple.dto.response.RegionResponse;
 import com.nirvana.programtemple.temple.service.RegionService;

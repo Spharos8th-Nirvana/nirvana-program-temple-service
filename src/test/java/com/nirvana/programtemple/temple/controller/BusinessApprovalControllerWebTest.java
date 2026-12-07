@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-import com.nirvana.programtemple.common.auth.AccountType;
+import com.nirvana.internalauth.AccountType;
 import com.nirvana.programtemple.common.auth.InternalAuthTestSupport;
 import com.nirvana.programtemple.common.exception.GlobalExceptionHandler;
 import com.nirvana.programtemple.temple.service.BusinessApprovalCommandService;
