@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
@@ -15,6 +16,7 @@ import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramStatus;
 import com.nirvana.programtemple.program.entity.ProgramTimetable;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
@@ -36,6 +38,7 @@ public class ProgramCommandService {
 	private final ProgramReader programReader;
 	private final OperatorPermissionChecker permissionChecker;
 	private final TempleClient templeClient;
+	private final ScheduleBookingClient bookingClient;
 
 	// [미구현] 사찰이 취소·환불 정책을 등록했는지 예약 서비스에 확인해야 한다 (정책은 Booking 소유)
 	@ProgramTransactional
@@ -66,6 +69,7 @@ public class ProgramCommandService {
 		UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_STATUS_UPDATE);
+		validateNoOngoingBookingsBeforeStopping(program, request.status(), programUuid);
 		program.changeStatus(request.status(), operatorUuid.toString());
 		programRepository.flush();
 		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
@@ -96,6 +100,14 @@ public class ProgramCommandService {
 		Integer maxDayNo = timetableRepository.findMaxDayNo(program);
 		if (maxDayNo != null && maxDayNo > ProgramTimetable.lastDayNo(newNights)) {
 			throw new BusinessException(ProgramErrorCode.INVALID_TIMETABLE);
+		}
+	}
+
+	// 판매 중(ACTIVE)인 프로그램을 다른 상태로 바꾸려면 진행 중인 예약이 없어야 한다 (12/07 결정)
+	private void validateNoOngoingBookingsBeforeStopping(Program program, ProgramStatus newStatus, UUID programUuid) {
+		boolean stopping = program.getStatus() == ProgramStatus.ACTIVE && newStatus != ProgramStatus.ACTIVE;
+		if (stopping && bookingClient.hasOngoingBookings(programUuid)) {
+			throw new BusinessException(ProgramErrorCode.PROGRAM_HAS_ONGOING_BOOKINGS);
 		}
 	}
 }

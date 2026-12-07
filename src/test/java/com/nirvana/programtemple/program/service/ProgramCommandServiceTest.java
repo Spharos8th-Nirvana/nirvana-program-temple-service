@@ -20,7 +20,9 @@ import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
+import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.client.TempleClient;
+import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
@@ -55,6 +57,9 @@ class ProgramCommandServiceTest {
 
 	@Mock
 	private OperatorPermissionChecker permissionChecker;
+
+	@Mock
+	private ScheduleBookingClient bookingClient;
 
 	@InjectMocks
 	private ProgramCommandService programCommandService;
@@ -121,6 +126,53 @@ class ProgramCommandServiceTest {
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ProgramErrorCode.INVALID_TIMETABLE);
 		assertThat(program.getNights()).isZero();
+	}
+
+	@Test
+	void changeProgramStatus_rejectsStoppingActiveProgramWithOngoingBookings() {
+		UUID programUuid = UUID.randomUUID();
+		Program program = activeProgram();
+		given(programReader.getProgram(programUuid)).willReturn(program);
+		given(bookingClient.hasOngoingBookings(programUuid)).willReturn(true);
+
+		assertThatThrownBy(() -> programCommandService.changeProgramStatus(programUuid,
+			new ChangeProgramStatusRequest(ProgramStatus.SUSPENDED), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.PROGRAM_HAS_ONGOING_BOOKINGS);
+		assertThat(program.getStatus()).isEqualTo(ProgramStatus.ACTIVE);
+	}
+
+	@Test
+	void changeProgramStatus_stopsActiveProgramWithoutOngoingBookings() {
+		UUID programUuid = UUID.randomUUID();
+		Program program = activeProgram();
+		given(programReader.getProgram(programUuid)).willReturn(program);
+		given(bookingClient.hasOngoingBookings(programUuid)).willReturn(false);
+
+		programCommandService.changeProgramStatus(programUuid, new ChangeProgramStatusRequest(ProgramStatus.SUSPENDED),
+			OPERATOR_UUID);
+
+		assertThat(program.getStatus()).isEqualTo(ProgramStatus.SUSPENDED);
+	}
+
+	@Test
+	void changeProgramStatus_startingSaleDoesNotAskBookings() {
+		UUID programUuid = UUID.randomUUID();
+		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
+		given(programReader.getProgram(programUuid)).willReturn(program);
+
+		programCommandService.changeProgramStatus(programUuid, new ChangeProgramStatusRequest(ProgramStatus.ACTIVE),
+			OPERATOR_UUID);
+
+		assertThat(program.getStatus()).isEqualTo(ProgramStatus.ACTIVE);
+		verify(bookingClient, never()).hasOngoingBookings(any());
+	}
+
+	private static Program activeProgram() {
+		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
+		program.changeStatus(ProgramStatus.ACTIVE, OPERATOR_UUID.toString());
+		return program;
 	}
 
 	private static CreateProgramRequest createRequest() {
