@@ -1,6 +1,7 @@
 package com.nirvana.programtemple.program.repository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -21,6 +22,18 @@ public interface ProgramScheduleRepository extends JpaRepository<ProgramSchedule
 	boolean existsByProgram(Program program);
 
 	boolean existsByProgramAndSlotLock(Program program, String slotLock);
+
+	// 사찰의 판매 중(ACTIVE) 회차 중 날짜가 from~to 와 겹칠 수 있는 것. 시각까지 겹치는지는 호출한 쪽이 본다
+	// 같은 사찰 정원 합산용 (D-01 B). 삭제된 프로그램·회차는 빠진다
+	@Query("""
+		SELECT s FROM ProgramSchedule s JOIN s.program p
+		WHERE p.templeUuid = :templeUuid
+		  AND s.status = com.nirvana.programtemple.program.entity.ProgramScheduleStatus.ACTIVE
+		  AND s.slot.operationStartDate <= :to
+		  AND s.slot.operationEndDate >= :from
+		""")
+	List<ProgramSchedule> findActiveOfTempleBetween(@Param("templeUuid") String templeUuid,
+		@Param("from") LocalDate from, @Param("to") LocalDate to);
 
 	// 입실일이 from~to(양끝 포함)인 회차. null 이면 그쪽 끝은 제한 없음 (운영자 월 캘린더)
 	@Query("""

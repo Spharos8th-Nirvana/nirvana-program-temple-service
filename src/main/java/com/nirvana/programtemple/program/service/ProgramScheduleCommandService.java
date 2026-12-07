@@ -28,6 +28,7 @@ import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
 import lombok.RequiredArgsConstructor;
 
 // 회차 등록·수정·상태 변경·삭제
+// 판매 중인 회차는 사찰 동시간 최대 수용 인원을 넘지 않아야 한다 (ConcurrentCapacityValidator, #22)
 // [권한] 쓰기 작업은 OperatorPermissionChecker 로 프로그램의 사찰 기준 권한을 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
 // [미구현] 변경마다 outboxEvents 에 ScheduleUpserted·ScheduleSaleChanged 를 같이 저장해야 한다 (Kafka 연결 후)
 @Service
@@ -38,6 +39,7 @@ public class ProgramScheduleCommandService {
 	private final ProgramReader programReader;
 	private final OperatorPermissionChecker permissionChecker;
 	private final ScheduleBookingClient bookingClient;
+	private final ConcurrentCapacityValidator capacityValidator;
 
 	@ProgramTransactional
 	public ProgramScheduleResponse createSchedule(UUID programUuid, CreateProgramScheduleRequest request,
@@ -48,6 +50,7 @@ public class ProgramScheduleCommandService {
 		validateNotPast(schedule.getSlot());
 		validateInProgramPeriod(program, schedule.getSlot());
 		validateSlotAvailable(program, schedule.getSlotLock());
+		capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
 		return ProgramScheduleResponse.from(scheduleRepository.save(schedule));
 	}
 
@@ -81,6 +84,8 @@ public class ProgramScheduleCommandService {
 				.createdBy(operatorUuid.toString())
 				.build());
 		}
+		// [임의] 한도를 넘는 날이 하나라도 있으면 전부 만들지 않는다 (어느 날이 넘는지 고르게 하지 않는다)
+		capacityValidator.validate(program.getTempleUuid(), toCreate);
 		List<ProgramScheduleResponse> created = scheduleRepository.saveAll(toCreate).stream()
 			.map(ProgramScheduleResponse::from)
 			.toList();
@@ -105,6 +110,10 @@ public class ProgramScheduleCommandService {
 			validateSlotAvailable(program, newSlot.toSlotLock());
 		}
 		schedule.update(newSlot, request.maxCapacity(), operatorUuid.toString());
+		// 바뀐 날짜·정원으로 다시 합산한다. 넘으면 예외로 트랜잭션이 되돌아간다
+		if (schedule.getStatus().isSellable()) {
+			capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
+		}
 		return ProgramScheduleResponse.from(schedule);
 	}
 
@@ -115,7 +124,12 @@ public class ProgramScheduleCommandService {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_STATUS_UPDATE);
 		ProgramSchedule schedule = getSchedule(program, scheduleUuid);
+		boolean reopening = !schedule.getStatus().isSellable() && request.status().isSellable();
 		schedule.changeStatus(request.status(), operatorUuid.toString());
+		// 다시 판매하면 그 시간대 정원 합산에 다시 들어가므로 확인한다
+		if (reopening) {
+			capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
+		}
 		return ProgramScheduleResponse.from(schedule);
 	}
 

@@ -2,6 +2,7 @@ package com.nirvana.programtemple.temple.service;
 
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
@@ -15,6 +16,7 @@ import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.entity.TempleStatusHistory;
+import com.nirvana.programtemple.temple.event.TempleChanged;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 import com.nirvana.programtemple.temple.repository.TempleStatusHistoryRepository;
@@ -24,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 // 사찰 등록·수정·상태 변경·삭제
 // [권한] 수정·상태 변경·삭제는 OperatorPermissionChecker 로 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
 // [미구현] 변경마다 outboxEvents 에 TempleUpserted·TempleStatusChanged 를 같이 저장해야 한다 (Kafka 연결 후)
+// 그 전까지는 등록·수정·상태 변경 뒤 TempleChanged 를 앱 안 이벤트로 보내 templeGates 사본을 맞춘다 (#22)
 @Service
 @RequiredArgsConstructor
 public class TempleCommandService {
@@ -35,6 +38,7 @@ public class TempleCommandService {
 	private final TempleUsageValidator usageValidator;
 	private final BusinessApprovalReader approvalReader;
 	private final OperatorPermissionChecker permissionChecker;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@TempleTransactional
 	public TempleDetailResponse createTemple(CreateTempleRequest request, UUID operatorUuid) {
@@ -46,6 +50,7 @@ public class TempleCommandService {
 		Temple temple = templeRepository.save(request.toEntity(operatorUuid.toString(), approvalRequestUuid));
 		statusHistoryRepository.save(
 			TempleStatusHistory.byOwner(temple.getId(), null, temple.getStatus(), operatorUuid.toString()));
+		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return TempleDetailResponse.from(temple);
 	}
 
@@ -59,6 +64,7 @@ public class TempleCommandService {
 		temple.updateInfo(request.toChange(), operatorUuid.toString());
 		// 응답에 새 updatedAt 을 담으려고 변경을 바로 내보낸다
 		templeRepository.flush();
+		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return TempleDetailResponse.from(temple);
 	}
 
@@ -80,6 +86,7 @@ public class TempleCommandService {
 		statusHistoryRepository.save(
 			TempleStatusHistory.byOwner(temple.getId(), previousStatus, newStatus, operatorUuid.toString()));
 		templeRepository.flush();
+		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return TempleDetailResponse.from(temple);
 	}
 
