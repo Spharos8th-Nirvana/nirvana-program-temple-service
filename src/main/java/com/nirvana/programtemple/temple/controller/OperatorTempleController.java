@@ -29,9 +29,8 @@ import com.nirvana.programtemple.temple.service.TempleQueryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-// 사찰 운영자: 사찰 등록·수정·상태 변경·삭제
+// 사찰 운영자: 내 사찰 조회·사찰 등록·수정·상태 변경·삭제
 // 클래스 이름은 Operator 접두사를 쓰고, URL 에는 운영자 접두사를 두지 않는다 (12/02 결정)
-// [미구현] 운영자가 자기 사찰을 상태와 상관없이(PREPARING 포함) 조회하는 API. 권한 연결 때 함께 만든다 (12/02 결정)
 @RequireAccountType(AccountType.OPERATOR)
 @RestController
 @RequestMapping("/api/v1/temples")
