@@ -94,14 +94,6 @@ public class TempleCommandService {
 		return TempleDetailResponse.from(temple);
 	}
 
-	// 논리 삭제: 예약·스탬프가 이 사찰 UUID 를 계속 가리키므로 행은 남긴다
-	@TempleTransactional
-	public void deleteTemple(UUID templeUuid, UUID operatorUuid) {
-		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_STATUS_UPDATE);
-		Temple temple = templeReader.getTemple(templeUuid);
-		usageValidator.validateDeletable(templeUuid);
-		temple.delete(operatorUuid.toString());
-	}
 
 	private void validateBusinessSourceUnused(String businessSourceUuid) {
 		if (templeRepository.countByBusinessSourceUuid(businessSourceUuid) > 0) {

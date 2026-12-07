@@ -20,6 +20,11 @@ public interface ProgramTimetableRepository extends JpaRepository<ProgramTimetab
 	@Query("delete from ProgramTimetable t where t.program = :program and t.schedule is null")
 	int deleteCommonByProgram(@Param("program") Program program);
 
+	// 프로그램을 행째 지울 때 일정표도 같이 지운다
+	@Modifying(flushAutomatically = true)
+	@Query("delete from ProgramTimetable t where t.program = :program")
+	int deleteAllByProgram(@Param("program") Program program);
+
 	// 박수를 줄일 때 범위를 벗어나는 일차가 있는지 본다. 행이 없으면 null
 	@Query("select max(t.dayNo) from ProgramTimetable t where t.program = :program")
 	Integer findMaxDayNo(@Param("program") Program program);

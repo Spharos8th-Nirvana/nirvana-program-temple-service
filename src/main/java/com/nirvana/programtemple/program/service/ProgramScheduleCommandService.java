@@ -1,6 +1,7 @@
 package com.nirvana.programtemple.program.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.time.KstDateTimes;
+import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramScheduleStatusRequest;
@@ -20,6 +22,7 @@ import com.nirvana.programtemple.program.dto.request.CreateRecurringSchedulesReq
 import com.nirvana.programtemple.program.dto.request.UpdateProgramScheduleRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
 import com.nirvana.programtemple.program.dto.response.RecurringSchedulesResponse;
+import com.nirvana.programtemple.program.entity.HardDeleteWindow;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ScheduleSale;
@@ -152,15 +155,18 @@ public class ProgramScheduleCommandService {
 
 	// 예약이 있는 회차는 삭제할 수 없다 (12/02 결정)
 	@ProgramTransactional
+	// [12/6 수연 '일주일'정책 추가] 오픈 전이거나, 예약 이력이 없고 오픈 후 1주일 이하일 때만 행째 지운다 (결정 0015)
+	// 조건을 못 채우면 거절한다. 운영자는 판매 중지(상태 변경)를 쓴다
 	public void deleteSchedule(UUID programUuid, UUID scheduleUuid, UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_UPDATE);
 		ProgramSchedule schedule = getSchedule(program, scheduleUuid);
-		validateNoBookings(scheduleUuid);
+		validateHardDeletable(schedule, scheduleUuid);
 		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureOne(schedule);
-		schedule.delete(operatorUuid.toString());
+		schedule.markDeleted(operatorUuid.toString());
 		saleTracker.publishChanges(before);
 		eventRecorder.recordScheduleUpserted(schedule);
+		scheduleRepository.delete(schedule);
 	}
 
 	// 예약 재고를 만들 ScheduleCreated 와 화면용 ScheduleUpserted (#23, #55)
@@ -194,6 +200,19 @@ public class ProgramScheduleCommandService {
 		boolean afterEnd = program.getEndDate() != null && startDate.isAfter(program.getEndDate());
 		if (beforeStart || afterEnd) {
 			throw new BusinessException(ProgramErrorCode.SCHEDULE_OUT_OF_PROGRAM_PERIOD);
+		}
+	}
+
+	private void validateHardDeletable(ProgramSchedule schedule, UUID scheduleUuid) {
+		LocalDateTime openedAt = schedule.openedAt();
+		if (openedAt == null) {
+			return;
+		}
+		if (bookingClient.hasBookingHistory(scheduleUuid)) {
+			throw new BusinessException(ProgramErrorCode.SCHEDULE_HAS_BOOKING_HISTORY);
+		}
+		if (!HardDeleteWindow.isOpen(openedAt, UtcDateTimes.now())) {
+			throw new BusinessException(ProgramErrorCode.SCHEDULE_DELETE_PERIOD_PASSED);
 		}
 	}
 

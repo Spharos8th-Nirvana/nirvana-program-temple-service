@@ -104,13 +104,23 @@ public class ProgramSchedule {
 		this.updatedBy = operatorUuid;
 	}
 
+	// [12/6 수연 '일주일'정책 추가] 회차의 오픈 = 프로그램 오픈 시각과 회차 등록 시각 중 늦은 쪽. 프로그램이 오픈 전이면 null
+	public LocalDateTime openedAt() {
+		LocalDateTime programOpenedAt = program.getOpenedAt();
+		if (programOpenedAt == null || createdAt == null) {
+			return programOpenedAt;
+		}
+		return programOpenedAt.isAfter(createdAt) ? programOpenedAt : createdAt;
+	}
+
 	// 최종 판매 가능 여부(ScheduleSale)가 바뀔 때만 올린다 (PRG-X-014). 판단은 프로그램·사찰 조건까지 보는 서비스가 한다
 	public void increaseSaleVersion() {
 		this.saleVersion++;
 	}
 
+	// 행을 지우기 직전에 표시한다. 삭제 이벤트(판매 불가·deleted=true)를 만들 때만 쓴다 (결정 0015)
 	// DDL CK_programSchedules_slotLock: 지운 회차는 slotLock 이 null 이어야 한다
-	public void delete(String operatorUuid) {
+	public void markDeleted(String operatorUuid) {
 		this.deletedAt = UtcDateTimes.now();
 		this.slotLock = null;
 		this.updatedBy = operatorUuid;

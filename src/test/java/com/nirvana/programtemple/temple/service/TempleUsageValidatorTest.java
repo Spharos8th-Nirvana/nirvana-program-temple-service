@@ -68,21 +68,6 @@ class TempleUsageValidatorTest {
 			TempleStatus.CLOSED), TempleErrorCode.TEMPLE_HAS_ACTIVE_BOOKINGS);
 	}
 
-	@Test
-	void delete_blockedByPrograms() {
-		given(programClient.hasPrograms(TEMPLE_UUID)).willReturn(true);
-
-		assertErrorCode(() -> usageValidator.validateDeletable(TEMPLE_UUID), TempleErrorCode.TEMPLE_HAS_PROGRAMS);
-	}
-
-	@Test
-	void delete_blockedByActiveBookings() {
-		given(bookingClient.hasActiveBookings(TEMPLE_UUID)).willReturn(true);
-
-		assertErrorCode(() -> usageValidator.validateDeletable(TEMPLE_UUID),
-			TempleErrorCode.TEMPLE_HAS_ACTIVE_BOOKINGS);
-	}
-
 	private static void assertErrorCode(Runnable action, ErrorCode expected) {
 		assertThatThrownBy(action::run)
 			.isInstanceOf(BusinessException.class)

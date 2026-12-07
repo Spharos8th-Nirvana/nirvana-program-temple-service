@@ -47,7 +47,7 @@ class ProgramScheduleTest {
 	void delete_releasesSlotLock() {
 		ProgramSchedule schedule = schedule();
 
-		schedule.delete(OPERATOR_UUID);
+		schedule.markDeleted(OPERATOR_UUID);
 
 		assertThat(schedule.getDeletedAt()).isNotNull();
 		assertThat(schedule.getSlotLock()).isNull();

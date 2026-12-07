@@ -171,16 +171,6 @@ class TempleCommandServiceTest {
 	}
 
 	@Test
-	void deleteTemple_marksDeletedAt() {
-		Temple temple = existingTemple();
-		given(templeReader.getTemple(any())).willReturn(temple);
-
-		templeCommandService.deleteTemple(UUID.randomUUID(), OPERATOR_UUID);
-
-		assertThat(temple.getDeletedAt()).isNotNull();
-	}
-
-	@Test
 	void changeTempleStatus_rejectsReopeningClosedTemple() {
 		Temple temple = existingTemple();
 		given(templeReader.getTemple(any())).willReturn(temple);
@@ -203,18 +193,6 @@ class TempleCommandServiceTest {
 			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID),
 			TempleErrorCode.TEMPLE_HAS_ACTIVE_BOOKINGS);
 		verify(statusHistoryRepository, never()).save(any());
-	}
-
-	@Test
-	void deleteTemple_blockedWhileProgramsRemain() {
-		Temple temple = existingTemple();
-		given(templeReader.getTemple(any())).willReturn(temple);
-		willThrow(new BusinessException(TempleErrorCode.TEMPLE_HAS_PROGRAMS))
-			.given(usageValidator).validateDeletable(any());
-
-		assertErrorCode(() -> templeCommandService.deleteTemple(UUID.randomUUID(), OPERATOR_UUID),
-			TempleErrorCode.TEMPLE_HAS_PROGRAMS);
-		assertThat(temple.getDeletedAt()).isNull();
 	}
 
 	@Test

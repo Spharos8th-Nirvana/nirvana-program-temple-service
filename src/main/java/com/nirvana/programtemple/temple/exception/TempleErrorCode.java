@@ -20,7 +20,6 @@ public enum TempleErrorCode implements ErrorCode {
 	INVALID_TEMPLE_STATUS_TRANSITION(HttpStatus.CONFLICT, "지금 상태에서는 요청한 상태로 바꿀 수 없습니다."),
 	TEMPLE_HAS_ON_SALE_PROGRAMS(HttpStatus.CONFLICT, "판매 중인 프로그램이 있어 일시 중단할 수 없습니다."),
 	TEMPLE_HAS_ACTIVE_BOOKINGS(HttpStatus.CONFLICT, "결제 대기 또는 확정된 예약이 있습니다."),
-	TEMPLE_HAS_PROGRAMS(HttpStatus.CONFLICT, "프로그램이 남아 있는 사찰은 삭제할 수 없습니다."),
 
 	// 사업자 승인 신청
 	APPROVAL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "사업자 승인 신청을 찾을 수 없습니다."),

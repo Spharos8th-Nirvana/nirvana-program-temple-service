@@ -150,11 +150,6 @@ public class Temple {
 		this.updatedBy = operatorUuid;
 	}
 
-	public void delete(String operatorUuid) {
-		this.deletedAt = UtcDateTimes.now();
-		this.updatedBy = operatorUuid;
-	}
-
 	@PrePersist
 	void onCreate() {
 		LocalDateTime now = UtcDateTimes.now();

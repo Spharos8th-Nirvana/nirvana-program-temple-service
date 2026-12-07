@@ -15,11 +15,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
+import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
@@ -117,6 +119,75 @@ class ProgramCommandServiceTest {
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(CommonErrorCode.FORBIDDEN);
 		assertThat(program.getDeletedAt()).isNull();
+	}
+
+	@Test
+	void deleteProgram_rejectedWhileSchedulesRemain() {
+		Program program = givenProgram();
+		given(scheduleRepository.existsByProgram(program)).willReturn(true);
+
+		assertThatThrownBy(() -> programCommandService.deleteProgram(UUID.randomUUID(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.PROGRAM_HAS_SCHEDULES);
+		verify(programRepository, never()).delete(any(Program.class));
+	}
+
+	@Test
+	void deleteProgram_removesRowBeforeOpening() {
+		Program program = givenProgram();
+
+		programCommandService.deleteProgram(UUID.randomUUID(), OPERATOR_UUID);
+
+		verify(bookingClient, never()).hasProgramBookingHistory(any());
+		verify(eventRecorder).recordProgramStatusChanged(program);
+		verify(timetableRepository).deleteAllByProgram(program);
+		verify(programRepository).delete(program);
+		assertThat(program.getDeletedAt()).isNotNull();
+	}
+
+	@Test
+	void deleteProgram_suspendsWhenBookingHistoryExists() {
+		Program program = givenProgram();
+		ReflectionTestUtils.setField(program, "openedAt", UtcDateTimes.now().minusDays(1));
+		given(bookingClient.hasProgramBookingHistory(any())).willReturn(true);
+
+		programCommandService.deleteProgram(UUID.randomUUID(), OPERATOR_UUID);
+
+		assertSuspendedInsteadOfDeleted(program);
+	}
+
+	@Test
+	void deleteProgram_suspendsMoreThanAWeekAfterOpening() {
+		Program program = givenProgram();
+		ReflectionTestUtils.setField(program, "openedAt", UtcDateTimes.now().minusDays(8));
+
+		programCommandService.deleteProgram(UUID.randomUUID(), OPERATOR_UUID);
+
+		assertSuspendedInsteadOfDeleted(program);
+	}
+
+	@Test
+	void deleteProgram_suspendsWhenOldDeletedScheduleRowsRemain() {
+		Program program = givenProgram();
+		given(scheduleRepository.countAllRowsOfProgram(any())).willReturn(1L);
+
+		programCommandService.deleteProgram(UUID.randomUUID(), OPERATOR_UUID);
+
+		assertSuspendedInsteadOfDeleted(program);
+	}
+
+	private Program givenProgram() {
+		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		return program;
+	}
+
+	private void assertSuspendedInsteadOfDeleted(Program program) {
+		assertThat(program.getStatus()).isEqualTo(ProgramStatus.SUSPENDED);
+		assertThat(program.getDeletedAt()).isNull();
+		verify(programRepository, never()).delete(any(Program.class));
+		verify(eventRecorder).recordProgramStatusChanged(program);
 	}
 
 	@Test

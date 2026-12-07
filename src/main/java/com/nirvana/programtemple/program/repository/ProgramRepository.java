@@ -14,8 +14,6 @@ public interface ProgramRepository extends JpaRepository<Program, Long>, JpaSpec
 
 	Optional<Program> findByUuid(String uuid);
 
-	boolean existsByTempleUuid(String templeUuid);
-
 	@Query("""
 		SELECT COUNT(p) > 0 FROM Program p
 		WHERE p.templeUuid = :templeUuid
