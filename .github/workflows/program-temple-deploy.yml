@@ -18,6 +18,7 @@ env:
 
 jobs:
   build-and-deploy:
+    name: "nirvana-program-temple-service"
     runs-on: ubuntu-latest
     # push(배포)는 모두 한 줄로 세우고, PR 검사는 PR마다 따로 돌게 함
     # -> PR 검사가 대기 중인 배포를 취소하지 못함
