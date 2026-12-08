@@ -3,6 +3,7 @@ package com.nirvana.programtemple.program.service;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
 import com.nirvana.programtemple.program.dto.response.RecurringSchedulesResponse;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
+import com.nirvana.programtemple.program.entity.ScheduleSale;
 import com.nirvana.programtemple.program.entity.ScheduleSlot;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
 import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
@@ -30,7 +32,8 @@ import lombok.RequiredArgsConstructor;
 // 회차 등록·수정·상태 변경·삭제
 // 판매 중인 회차는 사찰 동시간 최대 수용 인원을 넘지 않아야 한다 (ConcurrentCapacityValidator, #22)
 // [권한] 쓰기 작업은 OperatorPermissionChecker 로 프로그램의 사찰 기준 권한을 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
-// [미구현] 변경마다 outboxEvents 에 ScheduleUpserted·ScheduleSaleChanged 를 같이 저장해야 한다 (Kafka 연결 후)
+// 변경마다 같은 트랜잭션의 outboxEvents 에 예약용(ScheduleCreated·ScheduleCapacityChanged·ScheduleSaleStatusChanged, #23)과
+// 화면용(ScheduleUpserted, #55) 이벤트를 저장한다
 @Service
 @RequiredArgsConstructor
 public class ProgramScheduleCommandService {
@@ -40,6 +43,8 @@ public class ProgramScheduleCommandService {
 	private final OperatorPermissionChecker permissionChecker;
 	private final ScheduleBookingClient bookingClient;
 	private final ConcurrentCapacityValidator capacityValidator;
+	private final ScheduleSaleTracker saleTracker;
+	private final ProgramEventRecorder eventRecorder;
 
 	@ProgramTransactional
 	public ProgramScheduleResponse createSchedule(UUID programUuid, CreateProgramScheduleRequest request,
@@ -51,7 +56,9 @@ public class ProgramScheduleCommandService {
 		validateInProgramPeriod(program, schedule.getSlot());
 		validateSlotAvailable(program, schedule.getSlotLock());
 		capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
-		return ProgramScheduleResponse.from(scheduleRepository.save(schedule));
+		ProgramSchedule saved = scheduleRepository.save(schedule);
+		recordCreated(saved);
+		return ProgramScheduleResponse.from(saved);
 	}
 
 	// 반복 등록 (와이어프레임 Op4). 같은 시작 시각 회차가 이미 있거나 지난 시각인 날은 건너뛴다
@@ -86,7 +93,9 @@ public class ProgramScheduleCommandService {
 		}
 		// [임의] 한도를 넘는 날이 하나라도 있으면 전부 만들지 않는다 (어느 날이 넘는지 고르게 하지 않는다)
 		capacityValidator.validate(program.getTempleUuid(), toCreate);
-		List<ProgramScheduleResponse> created = scheduleRepository.saveAll(toCreate).stream()
+		List<ProgramSchedule> saved = scheduleRepository.saveAll(toCreate);
+		saved.forEach(this::recordCreated);
+		List<ProgramScheduleResponse> created = saved.stream()
 			.map(ProgramScheduleResponse::from)
 			.toList();
 		return new RecurringSchedulesResponse(created, skippedDates);
@@ -109,11 +118,16 @@ public class ProgramScheduleCommandService {
 		if (!newSlot.toSlotLock().equals(schedule.getSlotLock())) {
 			validateSlotAvailable(program, newSlot.toSlotLock());
 		}
+		Integer previousCapacity = schedule.getMaxCapacity();
 		schedule.update(newSlot, request.maxCapacity(), operatorUuid.toString());
 		// 바뀐 날짜·정원으로 다시 합산한다. 넘으면 예외로 트랜잭션이 되돌아간다
 		if (schedule.getStatus().isSellable()) {
 			capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
 		}
+		if (!schedule.getMaxCapacity().equals(previousCapacity)) {
+			eventRecorder.recordScheduleCapacityChanged(schedule);
+		}
+		eventRecorder.recordScheduleUpserted(schedule);
 		return ProgramScheduleResponse.from(schedule);
 	}
 
@@ -125,11 +139,14 @@ public class ProgramScheduleCommandService {
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_STATUS_UPDATE);
 		ProgramSchedule schedule = getSchedule(program, scheduleUuid);
 		boolean reopening = !schedule.getStatus().isSellable() && request.status().isSellable();
+		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureOne(schedule);
 		schedule.changeStatus(request.status(), operatorUuid.toString());
 		// 다시 판매하면 그 시간대 정원 합산에 다시 들어가므로 확인한다
 		if (reopening) {
 			capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
 		}
+		saleTracker.publishChanges(before);
+		eventRecorder.recordScheduleUpserted(schedule);
 		return ProgramScheduleResponse.from(schedule);
 	}
 
@@ -140,7 +157,16 @@ public class ProgramScheduleCommandService {
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_UPDATE);
 		ProgramSchedule schedule = getSchedule(program, scheduleUuid);
 		validateNoBookings(scheduleUuid);
+		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureOne(schedule);
 		schedule.delete(operatorUuid.toString());
+		saleTracker.publishChanges(before);
+		eventRecorder.recordScheduleUpserted(schedule);
+	}
+
+	// 예약 재고를 만들 ScheduleCreated 와 화면용 ScheduleUpserted (#23, #55)
+	private void recordCreated(ProgramSchedule schedule) {
+		eventRecorder.recordScheduleCreated(schedule, saleTracker.current(schedule));
+		eventRecorder.recordScheduleUpserted(schedule);
 	}
 
 	// 회차가 속한 프로그램의 사찰 기준으로 권한을 확인한다

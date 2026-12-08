@@ -1,0 +1,70 @@
+package com.nirvana.programtemple.temple.service;
+
+import static com.nirvana.programtemple.common.outbox.OutboxMessageFactory.fields;
+
+import java.util.Map;
+
+import org.springframework.stereotype.Component;
+
+import com.nirvana.programtemple.common.outbox.OutboxMessageFactory;
+import com.nirvana.programtemple.temple.entity.Temple;
+import com.nirvana.programtemple.temple.entity.TempleOutboxEvent;
+import com.nirvana.programtemple.temple.entity.TempleStatus;
+import com.nirvana.programtemple.temple.repository.TempleOutboxEventRepository;
+
+import lombok.RequiredArgsConstructor;
+
+// 사찰 이벤트를 nirvana_temple.outboxEvents 에 저장한다. 사찰 변경과 같은 트랜잭션에서 불러야 한다
+// 토픽 nirvana.temple.temple, 파티션 키 templeUuid (DESIGN.md). sourceVersion 은 temples.version
+// 변경이 DB 에 반영된 뒤(flush 후) 불러야 sourceVersion 이 맞다
+@Component
+@RequiredArgsConstructor
+public class TempleEventRecorder {
+
+	static final String AGGREGATE_TYPE = "TEMPLE";
+
+	private final OutboxMessageFactory messageFactory;
+	private final TempleOutboxEventRepository outboxRepository;
+
+	// 등록·정보 수정 (#37, TEM-R-007). Member 는 ownerOperatorUuid 로 OWNER 소속을 만든다 (MEM-36)
+	// [임의] 카탈로그 사찰 카드(13_catalog_query temples)에 쓰는 칸을 같이 담는다 (#55)
+	public void recordUpserted(Temple temple) {
+		record(temple, "TempleUpserted", fields(
+			"templeUuid", temple.getUuid(),
+			"ownerOperatorUuid", temple.getCreatedBy(),
+			"name", temple.getName(),
+			"regionCode", temple.getRegion(),
+			"postalCode", temple.getPostalCode(),
+			"address", temple.getAddress(),
+			"addressDetail", temple.getAddressDetail(),
+			"latitude", temple.getLatitude(),
+			"longitude", temple.getLongitude(),
+			"contactNumber", temple.getContactNumber(),
+			"introduction", temple.getIntroduction(),
+			"facilities", temple.getFacilities(),
+			"status", temple.getStatus().name(),
+			"statusChanging", Boolean.TRUE.equals(temple.getStatusChanging()),
+			"maxConcurrentCapacity", temple.getMaxConcurrentCapacity(),
+			"sourceVersion", sourceVersion(temple)));
+	}
+
+	// 상태 변경 (TEM-S-007, #55). [임의] payload
+	public void recordStatusChanged(Temple temple, TempleStatus previousStatus) {
+		record(temple, "TempleStatusChanged", fields(
+			"templeUuid", temple.getUuid(),
+			"previousStatus", previousStatus.name(),
+			"status", temple.getStatus().name(),
+			"statusChanging", Boolean.TRUE.equals(temple.getStatusChanging()),
+			"sourceVersion", sourceVersion(temple)));
+	}
+
+	private void record(Temple temple, String eventType, Map<String, Object> eventFields) {
+		outboxRepository.save(new TempleOutboxEvent(
+			messageFactory.create(AGGREGATE_TYPE, temple.getUuid(), eventType, eventFields)));
+	}
+
+	// 저장 전 엔티티(테스트)는 version 이 비어 있다
+	private static long sourceVersion(Temple temple) {
+		return temple.getVersion() == null ? 0 : temple.getVersion();
+	}
+}

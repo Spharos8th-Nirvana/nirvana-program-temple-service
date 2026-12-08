@@ -1,6 +1,7 @@
 package com.nirvana.programtemple.program.service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -16,8 +17,10 @@ import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ProgramStatus;
 import com.nirvana.programtemple.program.entity.ProgramTimetable;
+import com.nirvana.programtemple.program.entity.ScheduleSale;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
 import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
@@ -27,7 +30,8 @@ import lombok.RequiredArgsConstructor;
 
 // 프로그램 등록·수정·상태 변경·삭제
 // [권한] 쓰기 작업은 OperatorPermissionChecker 로 프로그램의 사찰 기준 권한을 확인한다. 지금은 사찰 등록자(OWNER)만 통과 (#24)
-// [미구현] 변경마다 outboxEvents 에 ProgramUpserted·ProgramStatusChanged 를 같이 저장해야 한다 (Kafka 연결 후)
+// 변경마다 같은 트랜잭션의 outboxEvents 에 ProgramUpserted·ProgramStatusChanged 를 저장한다 (#55)
+// 판매 상태가 바뀌면 소속 회차의 판매 가능 여부도 다시 계산해 ScheduleSaleStatusChanged 를 남긴다 (#23, D-16 A)
 @Service
 @RequiredArgsConstructor
 public class ProgramCommandService {
@@ -39,6 +43,8 @@ public class ProgramCommandService {
 	private final OperatorPermissionChecker permissionChecker;
 	private final TempleClient templeClient;
 	private final ScheduleBookingClient bookingClient;
+	private final ScheduleSaleTracker saleTracker;
+	private final ProgramEventRecorder eventRecorder;
 
 	// [미구현] 사찰이 취소·환불 정책을 등록했는지 예약 서비스에 확인해야 한다 (정책은 Booking 소유)
 	@ProgramTransactional
@@ -48,6 +54,7 @@ public class ProgramCommandService {
 		}
 		permissionChecker.check(operatorUuid, request.templeUuid(), OperatorAction.PROGRAM_CREATE);
 		Program program = programRepository.save(request.toEntity(operatorUuid.toString()));
+		eventRecorder.recordProgramUpserted(program);
 		// 새 프로그램은 일정표가 없다
 		return ProgramManagementResponse.from(program, List.of());
 	}
@@ -61,6 +68,7 @@ public class ProgramCommandService {
 		program.updateInfo(request.toChange(), operatorUuid.toString());
 		// 응답에 새 updatedAt 을 담으려고 변경을 바로 내보낸다
 		programRepository.flush();
+		eventRecorder.recordProgramUpserted(program);
 		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
 	}
 
@@ -70,8 +78,11 @@ public class ProgramCommandService {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_STATUS_UPDATE);
 		validateNoOngoingBookingsBeforeStopping(program, request.status(), programUuid);
+		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureProgram(program);
 		program.changeStatus(request.status(), operatorUuid.toString());
 		programRepository.flush();
+		saleTracker.publishChanges(before);
+		eventRecorder.recordProgramStatusChanged(program);
 		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
 	}
 
@@ -85,6 +96,8 @@ public class ProgramCommandService {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_HAS_SCHEDULES);
 		}
 		program.delete(operatorUuid.toString());
+		programRepository.flush();
+		eventRecorder.recordProgramStatusChanged(program);
 	}
 
 	// 프로그램이 속한 사찰 기준으로 권한을 확인한다

@@ -63,6 +63,11 @@ public class TempleGate {
 		return maxConcurrentCapacity != null;
 	}
 
+	// 사찰 상태를 바꾸는 중이면 그 사찰 회차는 모두 판매 불가로 계산한다 (TEM-S-012)
+	public boolean isStatusChanging() {
+		return Boolean.TRUE.equals(statusChanging);
+	}
+
 	private void copy(String templeName, TempleGateStatus status, boolean statusChanging,
 		Integer maxConcurrentCapacity, long sourceVersion) {
 		this.templeName = templeName;

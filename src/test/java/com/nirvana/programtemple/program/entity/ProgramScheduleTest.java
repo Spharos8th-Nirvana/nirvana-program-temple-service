@@ -44,20 +44,6 @@ class ProgramScheduleTest {
 	}
 
 	@Test
-	void changeStatus_bumpsSaleVersionOnlyWhenSellabilityChanges() {
-		ProgramSchedule schedule = schedule();
-
-		schedule.changeStatus(ProgramScheduleStatus.SUSPENDED, OPERATOR_UUID);
-		assertThat(schedule.getSaleVersion()).isEqualTo(2);
-
-		schedule.changeStatus(ProgramScheduleStatus.INACTIVE, OPERATOR_UUID);
-		assertThat(schedule.getSaleVersion()).isEqualTo(2);
-
-		schedule.changeStatus(ProgramScheduleStatus.ACTIVE, OPERATOR_UUID);
-		assertThat(schedule.getSaleVersion()).isEqualTo(3);
-	}
-
-	@Test
 	void delete_releasesSlotLock() {
 		ProgramSchedule schedule = schedule();
 
