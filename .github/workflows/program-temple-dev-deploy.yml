@@ -15,6 +15,7 @@ env:
 
 jobs:
   deploy-dev:
+    name: "nirvana-program-temple-service"
     runs-on: dev-laptop
     concurrency:
       group: deploy-program-temple-dev
