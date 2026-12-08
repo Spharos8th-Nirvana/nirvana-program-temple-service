@@ -68,7 +68,7 @@ public class Program {
 
 	private Integer nights;
 
-	// [논의 필요] DDL 은 자유 문자열(채식/일반식)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
+	// 자유 문자열(예: 채식/일반식). enum 으로 막지 않고 화면이 예시 문구를 보여 준다 (12/07 결정)
 	private String dietType;
 
 	private Boolean languageSupport;
@@ -89,7 +89,7 @@ public class Program {
 	// [12/6 수연 '일주일'정책 추가] 오픈 = 처음 판매(ACTIVE)로 바꾼 순간. NULL 이면 오픈 전 (결정 0015)
 	private LocalDateTime openedAt;
 
-	// [논의 필요] DDL 은 자유 문자열(상, 중, 하)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
+	// 자유 문자열(예: 상, 중, 하). enum 으로 막지 않고 화면이 예시 문구를 보여 준다 (12/07 결정)
 	private String intensity;
 
 	private LocalDate startDate;

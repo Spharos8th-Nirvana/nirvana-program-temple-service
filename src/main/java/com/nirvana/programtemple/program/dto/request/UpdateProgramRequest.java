@@ -9,6 +9,7 @@ import com.nirvana.programtemple.common.request.InputLimits;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.entity.ProgramInfoChange;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Min;
@@ -24,9 +25,10 @@ public record UpdateProgramRequest(
 	@Min(PRICE_MIN) Integer adultPrice,
 	@Min(PRICE_MIN) Integer youthPrice,
 	@Min(NIGHTS_MIN) Integer nights,
-	@Size(max = DIET_TYPE_MAX) String dietType,
+	// 식사·난이도는 정해진 값 없이 문자열로 받는다. 화면은 예시 문구를 보여 준다 (12/07 결정)
+	@Schema(description = "식사", example = "채식") @Size(max = DIET_TYPE_MAX) String dietType,
 	Boolean languageSupport,
-	@Size(max = INTENSITY_MAX) String intensity,
+	@Schema(description = "난이도", example = "하") @Size(max = INTENSITY_MAX) String intensity,
 	LocalDate startDate,
 	LocalDate endDate,
 	Boolean clearEndDate,
