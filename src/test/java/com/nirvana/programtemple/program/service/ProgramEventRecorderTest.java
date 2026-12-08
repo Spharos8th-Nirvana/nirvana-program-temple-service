@@ -50,16 +50,17 @@ class ProgramEventRecorderTest {
 
 		recorder().recordScheduleCreated(schedule, new ScheduleSale(true, null));
 
-		JsonNode json = savedPayload();
-		assertThat(json.get("eventType").asText()).isEqualTo("ScheduleCreated");
+		JsonNode message = savedMessage();
+		JsonNode json = message.get("payload");
+		assertThat(message.get("eventType").asText()).isEqualTo("ScheduleCreated");
 		assertThat(json.get("scheduleUuid").asText()).isEqualTo(schedule.getUuid());
 		assertThat(json.get("programUuid").asText()).isEqualTo(schedule.getProgram().getUuid());
 		assertThat(json.get("startDate").asText()).isEqualTo("2027-01-10");
 		assertThat(json.get("maxCapacity").asInt()).isEqualTo(10);
 		assertThat(json.get("bookable").asBoolean()).isTrue();
 		assertThat(json.get("saleVersion").asInt()).isEqualTo(1);
-		assertThat(json.hasNonNull("eventId")).isTrue();
-		assertThat(json.hasNonNull("occurredAt")).isTrue();
+		assertThat(message.hasNonNull("eventId")).isTrue();
+		assertThat(message.hasNonNull("occurredAt")).isTrue();
 	}
 
 	@Test
@@ -70,13 +71,13 @@ class ProgramEventRecorderTest {
 		recorder().recordScheduleSaleStatusChanged(schedule,
 			new ScheduleSale(false, ScheduleCloseType.PROGRAM_SUSPENDED));
 
-		JsonNode json = savedPayload();
+		JsonNode json = savedMessage().get("payload");
 		assertThat(json.get("bookable").asBoolean()).isFalse();
 		assertThat(json.get("closeType").asText()).isEqualTo("PROGRAM_SUSPENDED");
 		assertThat(json.get("saleVersion").asInt()).isEqualTo(2);
 	}
 
-	private JsonNode savedPayload() throws Exception {
+	private JsonNode savedMessage() throws Exception {
 		ArgumentCaptor<ProgramOutboxEvent> saved = ArgumentCaptor.forClass(ProgramOutboxEvent.class);
 		verify(outboxRepository).save(saved.capture());
 		assertThat(saved.getValue().getAggregateType()).isEqualTo("SCHEDULE");

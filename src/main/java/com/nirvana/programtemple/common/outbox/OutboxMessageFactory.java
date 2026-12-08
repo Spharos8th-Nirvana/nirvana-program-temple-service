@@ -12,19 +12,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 
-// 이벤트 메시지를 만든다 (#55)
-// [임의] 공통 형식: 최상위에 eventId·eventType·schemaVersion·occurredAt 을 두고 이벤트 필드를 나란히 둔다
-// Member 소비자(member#56)가 TempleUpserted 의 eventType·eventId·templeUuid 를 최상위에서 읽어 이 모양으로 맞췄다
-// 팀 공통 형식이 정해지면 여기만 바꾼다
+// 이벤트 메시지를 팀 공통 형식(AUTH-102)으로 만든다 (#55)
+// {eventId, eventType, schemaVersion, occurredAt, producer, traceparent, payload}. 이벤트별 필드는 payload 안에만 둔다
 @Component
 @RequiredArgsConstructor
 public class OutboxMessageFactory {
 
 	public static final int SCHEMA_VERSION = 1;
+	public static final String PRODUCER = "program-temple-service";
 
 	private final ObjectMapper objectMapper;
 
-	// fields 는 이벤트별 필드. 순서를 지키려면 LinkedHashMap 을 넘긴다
+	// 공통 형식 메시지를 만든다. fields 는 payload 에 들어갈 이벤트별 필드 (순서를 지키려면 LinkedHashMap)
 	public OutboxMessage create(String aggregateType, String aggregateUuid, String eventType,
 		Map<String, Object> fields) {
 		String eventId = UUID.randomUUID().toString();
@@ -33,11 +32,14 @@ public class OutboxMessageFactory {
 		message.put("eventType", eventType);
 		message.put("schemaVersion", SCHEMA_VERSION);
 		message.put("occurredAt", Instant.now().toString());
-		message.putAll(fields);
+		message.put("producer", PRODUCER);
+		// 분산 추적 도입 전까지 null (AUTH-102)
+		message.put("traceparent", null);
+		message.put("payload", fields);
 		return new OutboxMessage(eventId, aggregateType, aggregateUuid, eventType, toJson(message));
 	}
 
-	// 이벤트 필드 목록. 키·값을 번갈아 넘긴다. 값이 null 이어도 된다 (Map.of 는 null 을 못 받는다)
+	// payload 필드 목록을 만든다. 키·값을 번갈아 넘긴다. 값이 null 이어도 된다 (Map.of 는 null 을 못 받는다)
 	public static Map<String, Object> fields(Object... keyValues) {
 		if (keyValues.length % 2 != 0) {
 			throw new IllegalArgumentException("keyValues must be key-value pairs");
@@ -49,6 +51,7 @@ public class OutboxMessageFactory {
 		return fields;
 	}
 
+	// 메시지를 JSON 문자열로 바꾼다
 	private String toJson(Map<String, Object> message) {
 		try {
 			return objectMapper.writeValueAsString(message);
