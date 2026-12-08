@@ -24,11 +24,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
+import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramScheduleRequest;
 import com.nirvana.programtemple.program.dto.request.CreateRecurringSchedulesRequest;
@@ -199,19 +201,62 @@ class ProgramScheduleCommandServiceTest {
 	}
 
 	@Test
-	void deleteSchedule_blockedWhenBookingsExist() {
+	void deleteSchedule_removesRowBeforeProgramOpens() {
+		ProgramSchedule schedule = givenSchedule();
+
+		scheduleCommandService.deleteSchedule(UUID.randomUUID(), UUID.randomUUID(), OPERATOR_UUID);
+
+		verify(bookingClient, never()).hasBookingHistory(any());
+		verify(eventRecorder).recordScheduleUpserted(schedule);
+		verify(scheduleRepository).delete(schedule);
+		assertThat(schedule.getDeletedAt()).isNotNull();
+	}
+
+	@Test
+	void deleteSchedule_removesRowWithinAWeekAfterOpeningWithoutBookingHistory() {
+		ReflectionTestUtils.setField(program, "openedAt", UtcDateTimes.now().minusDays(7).plusHours(1));
+		ProgramSchedule schedule = givenSchedule();
+		given(bookingClient.hasBookingHistory(any())).willReturn(false);
+
+		scheduleCommandService.deleteSchedule(UUID.randomUUID(), UUID.randomUUID(), OPERATOR_UUID);
+
+		verify(scheduleRepository).delete(schedule);
+	}
+
+	@Test
+	void deleteSchedule_rejectedWhenBookingHistoryExists() {
+		ReflectionTestUtils.setField(program, "openedAt", UtcDateTimes.now().minusDays(1));
+		ProgramSchedule schedule = givenSchedule();
+		given(bookingClient.hasBookingHistory(any())).willReturn(true);
+
+		assertDeleteRejected(schedule, ProgramErrorCode.SCHEDULE_HAS_BOOKING_HISTORY);
+	}
+
+	@Test
+	void deleteSchedule_rejectedMoreThanAWeekAfterOpening() {
+		ReflectionTestUtils.setField(program, "openedAt", UtcDateTimes.now().minusDays(8));
+		ProgramSchedule schedule = givenSchedule();
+		given(bookingClient.hasBookingHistory(any())).willReturn(false);
+
+		assertDeleteRejected(schedule, ProgramErrorCode.SCHEDULE_DELETE_PERIOD_PASSED);
+	}
+
+	private ProgramSchedule givenSchedule() {
 		ProgramSchedule schedule = new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20)
 			.toEntity(program, OPERATOR_UUID.toString());
 		given(programReader.getProgram(any())).willReturn(program);
 		given(scheduleRepository.findByUuidAndProgram(anyString(), any())).willReturn(Optional.of(schedule));
-		given(bookingClient.hasBookings(any())).willReturn(true);
+		return schedule;
+	}
 
+	private void assertDeleteRejected(ProgramSchedule schedule, ProgramErrorCode expected) {
 		assertThatThrownBy(() -> scheduleCommandService.deleteSchedule(UUID.randomUUID(), UUID.randomUUID(),
 			OPERATOR_UUID))
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException)e).getErrorCode())
-			.isEqualTo(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
+			.isEqualTo(expected);
 		assertThat(schedule.getDeletedAt()).isNull();
+		verify(scheduleRepository, never()).delete(any());
 	}
 
 	// 2027-01-01(금)부터 01-29까지 매주 금요일 → 1/1, 1/8, 1/15, 1/22, 1/29. 1/8 은 이미 있어서 건너뛴다

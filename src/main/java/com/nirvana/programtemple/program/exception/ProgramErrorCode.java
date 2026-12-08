@@ -26,6 +26,8 @@ public enum ProgramErrorCode implements ErrorCode {
 	TEMPLE_CAPACITY_NOT_SET(HttpStatus.CONFLICT, "사찰의 동시간 최대 수용 인원이 설정되지 않아 회차를 열 수 없습니다."),
 	CONCURRENT_CAPACITY_EXCEEDED(HttpStatus.CONFLICT, "같은 시간대 회차 정원의 합이 사찰의 동시간 최대 수용 인원을 넘습니다."),
 	SCHEDULE_HAS_BOOKINGS(HttpStatus.CONFLICT, "예약이 있는 회차는 날짜·정원을 바꾸거나 삭제할 수 없습니다."),
+	SCHEDULE_HAS_BOOKING_HISTORY(HttpStatus.CONFLICT, "예약이 확인되어 삭제할 수 없습니다."),
+	SCHEDULE_DELETE_PERIOD_PASSED(HttpStatus.CONFLICT, "오픈한 지 1주일이 지난 회차는 삭제할 수 없습니다. 판매를 중지해 주세요."),
 	INVALID_TIMETABLE(HttpStatus.BAD_REQUEST,
 		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다.");
 

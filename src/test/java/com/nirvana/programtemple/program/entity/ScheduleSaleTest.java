@@ -66,7 +66,7 @@ class ScheduleSaleTest {
 	void deletedScheduleIsClosed() {
 		Program program = activeProgram();
 		ProgramSchedule schedule = schedule(program);
-		schedule.delete(OPERATOR_UUID);
+		schedule.markDeleted(OPERATOR_UUID);
 
 		assertClosed(program, schedule, gate(TempleGateStatus.ACTIVE, false), ScheduleCloseType.SCHEDULE_DELETED);
 	}

@@ -86,6 +86,9 @@ public class Program {
 
 	private LocalDateTime adminSuspendedAt;
 
+	// [12/6 수연 '일주일'정책 추가] 오픈 = 처음 판매(ACTIVE)로 바꾼 순간. NULL 이면 오픈 전 (결정 0015)
+	private LocalDateTime openedAt;
+
 	// [논의 필요] DDL 은 자유 문자열(상, 중, 하)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
 	private String intensity;
 
@@ -174,6 +177,9 @@ public class Program {
 		if (newStatus == ProgramStatus.ACTIVE && adminSuspended) {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_ADMIN_SUSPENDED);
 		}
+		if (newStatus == ProgramStatus.ACTIVE && openedAt == null) {
+			this.openedAt = UtcDateTimes.now();
+		}
 		this.status = newStatus;
 		this.updatedBy = operatorUuid;
 	}
@@ -194,7 +200,8 @@ public class Program {
 		this.adminSuspendedAt = null;
 	}
 
-	public void delete(String operatorUuid) {
+	// 행을 지우기 직전에 표시한다. 삭제 이벤트(deleted=true)를 만들 때만 쓴다 (결정 0015, 소프트 삭제는 SUSPENDED)
+	public void markDeleted(String operatorUuid) {
 		this.deletedAt = UtcDateTimes.now();
 		this.updatedBy = operatorUuid;
 	}

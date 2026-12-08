@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,20 @@ class ProgramTest {
 		assertThat(program.getNights()).isZero();
 		assertThat(program.getLanguageSupport()).isFalse();
 		assertThat(program.getUpdatedBy()).isEqualTo(OPERATOR_UUID);
+	}
+
+	@Test
+	void changeStatus_recordsOpenedAtOnlyOnFirstActivation() {
+		Program program = program(START, null);
+		assertThat(program.getOpenedAt()).isNull();
+
+		program.changeStatus(ProgramStatus.ACTIVE, OPERATOR_UUID);
+		LocalDateTime firstOpenedAt = program.getOpenedAt();
+		program.changeStatus(ProgramStatus.SUSPENDED, OPERATOR_UUID);
+		program.changeStatus(ProgramStatus.ACTIVE, OPERATOR_UUID);
+
+		assertThat(firstOpenedAt).isNotNull();
+		assertThat(program.getOpenedAt()).isEqualTo(firstOpenedAt);
 	}
 
 	@Test

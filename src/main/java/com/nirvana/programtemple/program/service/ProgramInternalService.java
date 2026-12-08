@@ -18,10 +18,6 @@ public class ProgramInternalService {
 
 	private final ProgramRepository programRepository;
 
-	public boolean hasPrograms(UUID templeUuid) {
-		return programRepository.existsByTempleUuid(templeUuid.toString());
-	}
-
 	public boolean hasOnSalePrograms(UUID templeUuid) {
 		return programRepository.existsOnSaleByTempleUuid(templeUuid.toString());
 	}

@@ -21,6 +21,10 @@ public interface ProgramScheduleRepository extends JpaRepository<ProgramSchedule
 
 	boolean existsByProgram(Program program);
 
+	// 예전 방식(deletedAt)으로 지운 회차까지 센다. 남아 있으면 프로그램 행을 지울 수 없다 (FK)
+	@Query(value = "SELECT COUNT(*) FROM nirvana_program.programSchedules WHERE programId = :programId", nativeQuery = true)
+	long countAllRowsOfProgram(@Param("programId") Long programId);
+
 	boolean existsByProgramAndSlotLock(Program program, String slotLock);
 
 	// 사찰의 판매 중(ACTIVE) 회차 중 날짜가 from~to 와 겹칠 수 있는 것. 시각까지 겹치는지는 호출한 쪽이 본다

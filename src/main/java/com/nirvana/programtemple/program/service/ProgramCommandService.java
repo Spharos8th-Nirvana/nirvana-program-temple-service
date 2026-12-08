@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
@@ -16,6 +17,7 @@ import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
+import com.nirvana.programtemple.program.entity.HardDeleteWindow;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ProgramStatus;
@@ -89,15 +91,36 @@ public class ProgramCommandService {
 	// [임의] 회차가 남아 있으면 삭제를 막는다. 회차를 먼저 지워야 한다
 	// 회차 삭제는 예약이 없을 때만 되므로, 결과적으로 예약이 남은 프로그램은 지울 수 없다 (12/02 결정과 일치)
 	@ProgramTransactional
+	// [12/6 수연 '일주일'정책 추가] 회차가 하나도 없어야 지울 수 있다 (결정 0015)
+	// 오픈 전이거나, 예약 이력이 없고 오픈 후 1주일 이하면 행째 지운다. 아니면 판매 중지(SUSPENDED)로 남긴다
 	public void deleteProgram(UUID programUuid, UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_UPDATE);
 		if (scheduleRepository.existsByProgram(program)) {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_HAS_SCHEDULES);
 		}
-		program.delete(operatorUuid.toString());
+		if (canHardDelete(program, programUuid)) {
+			program.markDeleted(operatorUuid.toString());
+			programRepository.flush();
+			eventRecorder.recordProgramStatusChanged(program);
+			timetableRepository.deleteAllByProgram(program);
+			programRepository.delete(program);
+			return;
+		}
+		program.changeStatus(ProgramStatus.SUSPENDED, operatorUuid.toString());
 		programRepository.flush();
 		eventRecorder.recordProgramStatusChanged(program);
+	}
+
+	// 예전 방식(deletedAt)으로 지운 회차 행이 남아 있으면 FK 때문에 행째 지울 수 없어 판매 중지로 남긴다
+	private boolean canHardDelete(Program program, UUID programUuid) {
+		if (!HardDeleteWindow.isOpen(program.getOpenedAt(), UtcDateTimes.now())) {
+			return false;
+		}
+		if (program.getOpenedAt() != null && bookingClient.hasProgramBookingHistory(programUuid)) {
+			return false;
+		}
+		return scheduleRepository.countAllRowsOfProgram(program.getId()) == 0;
 	}
 
 	// 프로그램이 속한 사찰 기준으로 권한을 확인한다
