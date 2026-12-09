@@ -84,7 +84,9 @@ public class ProgramCommandService {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_STATUS_UPDATE);
 		validateNoOngoingBookingsBeforeStopping(program, request.status(), programUuid);
-		validateImageBeforeSelling(program, request.status());
+		if (request.status() == ProgramStatus.ACTIVE && program.getStatus() != ProgramStatus.ACTIVE) {
+			validateReadyToSell(program);
+		}
 		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureProgram(program);
 		program.changeStatus(request.status(), operatorUuid.toString());
 		programRepository.flush();
@@ -146,10 +148,18 @@ public class ProgramCommandService {
 		}
 	}
 
-	// 판매를 시작하려면 이미지가 1장 이상 있어야 한다 (PRG-I-002)
-	private void validateImageBeforeSelling(Program program, ProgramStatus newStatus) {
-		boolean starting = program.getStatus() != ProgramStatus.ACTIVE && newStatus == ProgramStatus.ACTIVE;
-		if (starting && !mediaRepository.existsByProgram(program)) {
+	// 등록 요청(임시 저장한 프로그램을 판매 가능한지 미리 검사, #71). 상태는 바꾸지 않는다
+	// 판매 시작과 같은 검사를 쓴다. 조건이 늘면 validateReadyToSell 한 곳만 고친다
+	@ProgramTransactional(readOnly = true)
+	public void submitProgram(UUID programUuid, UUID operatorUuid) {
+		Program program = programReader.getProgram(programUuid);
+		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_UPDATE);
+		validateReadyToSell(program);
+	}
+
+	// 판매 가능 조건: 이미지 1장 이상 (PRG-I-002). 이름·종류·가격·이용 규칙은 등록 때 이미 필수다
+	private void validateReadyToSell(Program program) {
+		if (!mediaRepository.existsByProgram(program)) {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_IMAGE_REQUIRED);
 		}
 	}

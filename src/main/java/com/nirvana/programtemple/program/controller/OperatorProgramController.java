@@ -71,6 +71,15 @@ public class OperatorProgramController {
 		return ApiResponse.success(programCommandService.changeProgramStatus(programUuid, request, operator.accountId()));
 	}
 
+	// 등록 요청: 임시 저장한 프로그램이 판매 가능한지 검사한다. 통과하면 204, 상태는 그대로 (#71)
+	@PostMapping("/{programUuid}/submit")
+	public ResponseEntity<Void> submitProgram(
+		@LoginAccount CurrentAccount operator,
+		@PathVariable UUID programUuid) {
+		programCommandService.submitProgram(programUuid, operator.accountId());
+		return ResponseEntity.noContent().build();
+	}
+
 	@DeleteMapping("/{programUuid}")
 	public ResponseEntity<Void> deleteProgram(
 		@LoginAccount CurrentAccount operator,

@@ -271,6 +271,39 @@ class ProgramCommandServiceTest {
 		assertThat(program.getStatus()).isEqualTo(ProgramStatus.SUSPENDED);
 	}
 
+	@Test
+	void submitProgram_passesWhenProgramHasImage() {
+		Program program = givenProgram();
+		given(mediaRepository.existsByProgram(program)).willReturn(true);
+
+		programCommandService.submitProgram(UUID.randomUUID(), OPERATOR_UUID);
+
+		assertThat(program.getStatus()).isEqualTo(ProgramStatus.SUSPENDED);
+	}
+
+	@Test
+	void submitProgram_rejectsProgramWithoutImage() {
+		givenProgram();
+
+		assertThatThrownBy(() -> programCommandService.submitProgram(UUID.randomUUID(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.PROGRAM_IMAGE_REQUIRED);
+	}
+
+	@Test
+	void submitProgram_checksProgramUpdatePermission() {
+		givenProgram();
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, TEMPLE_UUID, OperatorAction.PROGRAM_UPDATE);
+
+		assertThatThrownBy(() -> programCommandService.submitProgram(UUID.randomUUID(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(CommonErrorCode.FORBIDDEN);
+		verify(mediaRepository, never()).existsByProgram(any());
+	}
+
 	private static Program activeProgram() {
 		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
 		program.changeStatus(ProgramStatus.ACTIVE, OPERATOR_UUID.toString());
