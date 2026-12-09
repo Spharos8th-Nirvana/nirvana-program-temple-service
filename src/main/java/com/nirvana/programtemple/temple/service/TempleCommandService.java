@@ -1,5 +1,6 @@
 package com.nirvana.programtemple.temple.service;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -40,6 +41,7 @@ public class TempleCommandService {
 	private final OperatorPermissionChecker permissionChecker;
 	private final ApplicationEventPublisher eventPublisher;
 	private final TempleEventRecorder eventRecorder;
+	private final TempleImageReader imageReader;
 
 	@TempleTransactional
 	public TempleDetailResponse createTemple(CreateTempleRequest request, UUID operatorUuid) {
@@ -53,7 +55,8 @@ public class TempleCommandService {
 			TempleStatusHistory.byOwner(temple.getId(), null, temple.getStatus(), operatorUuid.toString()));
 		eventRecorder.recordUpserted(temple);
 		eventPublisher.publishEvent(TempleChanged.from(temple));
-		return TempleDetailResponse.from(temple);
+		// 방금 만든 사찰은 이미지가 없다
+		return TempleDetailResponse.from(temple, List.of());
 	}
 
 	@TempleTransactional
@@ -68,7 +71,7 @@ public class TempleCommandService {
 		templeRepository.flush();
 		eventRecorder.recordUpserted(temple);
 		eventPublisher.publishEvent(TempleChanged.from(temple));
-		return TempleDetailResponse.from(temple);
+		return toDetail(temple);
 	}
 
 	// 같은 상태로 바꾸는 요청은 아무것도 하지 않는다 (이력도 남기지 않는다)
@@ -80,7 +83,7 @@ public class TempleCommandService {
 		TempleStatus previousStatus = temple.getStatus();
 		TempleStatus newStatus = request.status();
 		if (previousStatus == newStatus) {
-			return TempleDetailResponse.from(temple);
+			return toDetail(temple);
 		}
 		// 전이 규칙은 엔티티가, 다른 도메인 조건은 usageValidator 가 확인한다
 		temple.changeStatus(newStatus, operatorUuid.toString());
@@ -91,9 +94,12 @@ public class TempleCommandService {
 		templeRepository.flush();
 		eventRecorder.recordStatusChanged(temple, previousStatus);
 		eventPublisher.publishEvent(TempleChanged.from(temple));
-		return TempleDetailResponse.from(temple);
+		return toDetail(temple);
 	}
 
+	private TempleDetailResponse toDetail(Temple temple) {
+		return TempleDetailResponse.from(temple, imageReader.listOf(temple));
+	}
 
 	private void validateBusinessSourceUnused(String businessSourceUuid) {
 		if (templeRepository.countByBusinessSourceUuid(businessSourceUuid) > 0) {

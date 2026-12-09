@@ -25,6 +25,7 @@ public class TempleEventRecorder {
 
 	private final OutboxMessageFactory messageFactory;
 	private final TempleOutboxEventRepository outboxRepository;
+	private final TempleImageReader imageReader;
 
 	// 등록·정보 수정 (#37, TEM-R-007). Member 는 ownerOperatorUuid 로 OWNER 소속을 만든다 (MEM-36)
 	// [임의] 카탈로그 사찰 카드(13_catalog_query temples)에 쓰는 칸을 같이 담는다 (#55)
@@ -45,6 +46,7 @@ public class TempleEventRecorder {
 			"status", temple.getStatus().name(),
 			"statusChanging", Boolean.TRUE.equals(temple.getStatusChanging()),
 			"maxConcurrentCapacity", temple.getMaxConcurrentCapacity(),
+			"thumbnailUrl", imageReader.thumbnailUrlOf(temple),
 			"sourceVersion", sourceVersion(temple)));
 	}
 
