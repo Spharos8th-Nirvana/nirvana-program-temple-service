@@ -3,6 +3,7 @@ package com.nirvana.programtemple.program.dto.response;
 import java.time.LocalDate;
 import java.util.List;
 
+import com.nirvana.programtemple.program.client.ActiveCancellationPolicy;
 import com.nirvana.programtemple.program.client.TempleBrief;
 import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
@@ -28,12 +29,15 @@ public record ProgramDetailResponse(
 	String preparation,
 	String contactEmail,
 	List<ProgramTimetableResponse> timetables,
-	List<ProgramImageResponse> images
+	List<ProgramImageResponse> images,
+	// 사찰의 활성 취소·환불 정책 (사찰 소유). 아직 등록하지 않았으면 null
+	ActiveCancellationPolicy cancellationPolicy
 ) {
 
 	// temple: 상세 화면의 사찰명·주소·전화 (와이어프레임 프로그램 상세). 사찰이 없으면 null
 	public static ProgramDetailResponse from(Program program, TempleBrief temple,
-		List<ProgramTimetableResponse> timetables, List<ProgramImageResponse> images) {
+		List<ProgramTimetableResponse> timetables, List<ProgramImageResponse> images,
+		ActiveCancellationPolicy cancellationPolicy) {
 		return new ProgramDetailResponse(
 			program.getUuid(),
 			program.getTempleUuid(),
@@ -54,6 +58,7 @@ public record ProgramDetailResponse(
 			program.getPreparation(),
 			program.getContactEmail(),
 			timetables,
-			images);
+			images,
+			cancellationPolicy);
 	}
 }

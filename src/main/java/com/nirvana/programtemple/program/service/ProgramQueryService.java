@@ -26,6 +26,7 @@ import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.program.client.TempleBrief;
+import com.nirvana.programtemple.program.client.ActiveCancellationPolicy;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
 import com.nirvana.programtemple.program.dto.request.AdminProgramSearchRequest;
@@ -58,8 +59,11 @@ public class ProgramQueryService {
 		Program program = programReader.getOnSaleProgram(programUuid);
 		TempleBrief temple = templeClient.getTempleBriefs(Set.of(program.getTempleUuid()))
 			.get(program.getTempleUuid());
+		ActiveCancellationPolicy cancellationPolicy = templeClient
+			.getActiveCancellationPolicy(UUID.fromString(program.getTempleUuid()))
+			.orElse(null);
 		return ProgramDetailResponse.from(program, temple, programReader.getTimetables(program),
-			programReader.getImages(program));
+			programReader.getImages(program), cancellationPolicy);
 	}
 
 	public PageResponse<ProgramSummaryResponse> listOnSalePrograms(ProgramSearchRequest condition,

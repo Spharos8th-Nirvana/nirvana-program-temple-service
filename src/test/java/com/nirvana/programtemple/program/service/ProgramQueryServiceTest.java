@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,10 +29,12 @@ import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.ErrorCode;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.PageResponse;
+import com.nirvana.programtemple.program.client.ActiveCancellationPolicy;
 import com.nirvana.programtemple.program.client.TempleBrief;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
 import com.nirvana.programtemple.program.dto.request.ProgramSearchRequest;
+import com.nirvana.programtemple.program.dto.response.ProgramDetailResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramSummaryResponse;
 import com.nirvana.programtemple.program.entity.Program;
@@ -93,6 +96,35 @@ class ProgramQueryServiceTest {
 			new ProgramSearchRequest(null, null, null, "99", null, null, null, null), new PageQuery(0, 20));
 
 		assertThat(page.content()).isEmpty();
+	}
+
+	// #61: 상세에 사찰의 활성 환불 규정을 같이 내려 준다. 규정이 없으면 null
+	@Test
+	void getOnSaleProgram_includesActiveCancellationPolicyOfTemple() {
+		Program program = program();
+		ActiveCancellationPolicy policy = new ActiveCancellationPolicy("policy-1", 2,
+			List.of(new ActiveCancellationPolicy.Rule(7, 100), new ActiveCancellationPolicy.Rule(3, 50)));
+		given(programReader.getOnSaleProgram(UUID.fromString(program.getUuid()))).willReturn(program);
+		given(templeClient.getTempleBriefs(Set.of(program.getTempleUuid()))).willReturn(Map.of());
+		given(templeClient.getActiveCancellationPolicy(UUID.fromString(program.getTempleUuid())))
+			.willReturn(Optional.of(policy));
+
+		ProgramDetailResponse response = programQueryService.getOnSaleProgram(UUID.fromString(program.getUuid()));
+
+		assertThat(response.cancellationPolicy()).isEqualTo(policy);
+	}
+
+	@Test
+	void getOnSaleProgram_hasNoCancellationPolicyWhenTempleHasNone() {
+		Program program = program();
+		given(programReader.getOnSaleProgram(UUID.fromString(program.getUuid()))).willReturn(program);
+		given(templeClient.getTempleBriefs(Set.of(program.getTempleUuid()))).willReturn(Map.of());
+		given(templeClient.getActiveCancellationPolicy(UUID.fromString(program.getTempleUuid())))
+			.willReturn(Optional.empty());
+
+		ProgramDetailResponse response = programQueryService.getOnSaleProgram(UUID.fromString(program.getUuid()));
+
+		assertThat(response.cancellationPolicy()).isNull();
 	}
 
 	@Test
