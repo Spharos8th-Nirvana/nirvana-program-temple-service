@@ -29,7 +29,9 @@ public enum ProgramErrorCode implements ErrorCode {
 	SCHEDULE_HAS_BOOKING_HISTORY(HttpStatus.CONFLICT, "예약이 확인되어 삭제할 수 없습니다."),
 	SCHEDULE_DELETE_PERIOD_PASSED(HttpStatus.CONFLICT, "오픈한 지 1주일이 지난 회차는 삭제할 수 없습니다. 판매를 중지해 주세요."),
 	INVALID_TIMETABLE(HttpStatus.BAD_REQUEST,
-		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다.");
+		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다."),
+	PROGRAM_CATEGORY_LOCKED(HttpStatus.CONFLICT,
+		"활성 회차가 있는 프로그램은 종류를 바꿀 수 없습니다. 회차를 정리한 뒤 바꿔 주세요.");
 
 	private final HttpStatus status;
 	private final String message;
