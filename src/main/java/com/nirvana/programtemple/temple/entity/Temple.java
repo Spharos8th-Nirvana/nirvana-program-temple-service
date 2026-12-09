@@ -82,7 +82,7 @@ public class Temple {
 	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
 	private String businessApprovalRequestUuid;
 
-	// [미구현] 환불 정책 기능에서 채운다
+	// 지금 적용 중인 취소·환불 정책 묶음 (#72)
 	@Column(columnDefinition = ColumnTypes.UUID)
 	private String activePolicySetUuid;
 
@@ -147,6 +147,12 @@ public class Temple {
 			throw new BusinessException(TempleErrorCode.INVALID_TEMPLE_STATUS_TRANSITION);
 		}
 		this.status = newStatus;
+		this.updatedBy = operatorUuid;
+	}
+
+	// 취소·환불 정책 새 버전을 적용 중인 것으로 둔다
+	public void activatePolicySet(String policySetUuid, String operatorUuid) {
+		this.activePolicySetUuid = policySetUuid;
 		this.updatedBy = operatorUuid;
 	}
 
