@@ -1,6 +1,7 @@
 package com.nirvana.programtemple.program.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.time.LocalDate;
@@ -98,6 +99,39 @@ class ProgramEventRecorderTest {
 		assertThat(json.get("bookable").asBoolean()).isFalse();
 		assertThat(json.get("closeType").asText()).isEqualTo("PROGRAM_SUSPENDED");
 		assertThat(json.get("saleVersion").asInt()).isEqualTo(2);
+	}
+
+	// 예약은 판매 상태·관리자 중지를 ProgramUpserted 로만 받는다 (통합본 20번)
+	@Test
+	void statusChangedAlsoRecordsProgramUpserted() throws Exception {
+		Program program = schedule().getProgram();
+		program.suspendByAdmin("사유", UUID.randomUUID().toString());
+
+		recorder().recordProgramStatusChanged(program);
+
+		ArgumentCaptor<ProgramOutboxEvent> saved = ArgumentCaptor.forClass(ProgramOutboxEvent.class);
+		verify(outboxRepository, times(2)).save(saved.capture());
+		assertThat(saved.getAllValues()).extracting(ProgramOutboxEvent::getEventType)
+			.containsExactly("ProgramUpserted", "ProgramStatusChanged");
+		JsonNode upserted = objectMapper.readTree(saved.getAllValues().get(0).getPayload()).get("payload");
+		assertThat(upserted.get("adminSuspended").asBoolean()).isTrue();
+		assertThat(upserted.get("status").asText()).isEqualTo("SUSPENDED");
+	}
+
+	@Test
+	void adminSuspendedCarriesProgramTempleAndReason() throws Exception {
+		Program program = schedule().getProgram();
+		program.suspendByAdmin("부적절한 소개 문구", UUID.randomUUID().toString());
+
+		recorder().recordProgramAdminSuspended(program);
+
+		ArgumentCaptor<ProgramOutboxEvent> saved = ArgumentCaptor.forClass(ProgramOutboxEvent.class);
+		verify(outboxRepository).save(saved.capture());
+		assertThat(saved.getValue().getEventType()).isEqualTo("ProgramAdminSuspended");
+		JsonNode json = objectMapper.readTree(saved.getValue().getPayload()).get("payload");
+		assertThat(json.get("programUuid").asText()).isEqualTo(program.getUuid());
+		assertThat(json.get("templeUuid").asText()).isEqualTo(program.getTempleUuid());
+		assertThat(json.get("reason").asText()).isEqualTo("부적절한 소개 문구");
 	}
 
 	private JsonNode savedMessage() throws Exception {

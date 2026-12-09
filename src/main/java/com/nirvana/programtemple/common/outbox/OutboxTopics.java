@@ -1,5 +1,6 @@
 package com.nirvana.programtemple.common.outbox;
 
+import java.util.List;
 import java.util.Map;
 
 // outbox 이벤트가 나갈 Kafka 토픽과 레코드 키
@@ -29,6 +30,11 @@ public final class OutboxTopics {
 		Map.entry("MediaDetached", MEDIA_TOPIC));
 
 	private OutboxTopics() {
+	}
+
+	// 발행하는 토픽 이름 (중복 없이, 정렬)
+	public static List<String> allTopics() {
+		return TOPICS.values().stream().distinct().sorted().toList();
 	}
 
 	// 모르는 이벤트 이름은 예외로 알려 실패 횟수에 남긴다 (조용히 버리지 않는다)
