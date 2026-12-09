@@ -27,12 +27,13 @@ public record ProgramDetailResponse(
 	String rules,
 	String preparation,
 	String contactEmail,
-	List<ProgramTimetableResponse> timetables
+	List<ProgramTimetableResponse> timetables,
+	List<ProgramImageResponse> images
 ) {
 
 	// temple: 상세 화면의 사찰명·주소·전화 (와이어프레임 프로그램 상세). 사찰이 없으면 null
 	public static ProgramDetailResponse from(Program program, TempleBrief temple,
-		List<ProgramTimetableResponse> timetables) {
+		List<ProgramTimetableResponse> timetables, List<ProgramImageResponse> images) {
 		return new ProgramDetailResponse(
 			program.getUuid(),
 			program.getTempleUuid(),
@@ -52,6 +53,7 @@ public record ProgramDetailResponse(
 			program.getRules(),
 			program.getPreparation(),
 			program.getContactEmail(),
-			timetables);
+			timetables,
+			images);
 	}
 }

@@ -3,17 +3,21 @@ package com.nirvana.programtemple.program.service;
 import static com.nirvana.programtemple.common.outbox.OutboxMessageFactory.fields;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
 import com.nirvana.programtemple.common.outbox.OutboxMessageFactory;
 import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramMedia;
 import com.nirvana.programtemple.program.entity.ProgramOutboxEvent;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ScheduleSale;
 import com.nirvana.programtemple.program.entity.ScheduleSlot;
 import com.nirvana.programtemple.program.entity.TempleGate;
+import com.nirvana.programtemple.program.repository.ProgramMediaRepository;
 import com.nirvana.programtemple.program.repository.ProgramOutboxEventRepository;
 import com.nirvana.programtemple.program.repository.TempleGateRepository;
 
@@ -33,6 +37,7 @@ public class ProgramEventRecorder {
 	private final OutboxMessageFactory messageFactory;
 	private final ProgramOutboxEventRepository outboxRepository;
 	private final TempleGateRepository gateRepository;
+	private final ProgramMediaRepository mediaRepository;
 
 	// 등록·정보 수정. 예약의 programReferences(상품명·단가 사본)와 카탈로그 programs 가 받는다
 	// 변경이 DB 에 반영된 뒤(flush 후) 불러야 sourceVersion(programs.version)이 맞다
@@ -55,6 +60,7 @@ public class ProgramEventRecorder {
 			"endDate", program.getEndDate(),
 			"status", program.getStatus().name(),
 			"adminSuspended", program.getAdminSuspended(),
+			"thumbnailUrl", thumbnailUrl(program),
 			"sourceVersion", sourceVersion(program)));
 	}
 
@@ -116,6 +122,30 @@ public class ProgramEventRecorder {
 			"status", schedule.getStatus().name(),
 			"deleted", schedule.getDeletedAt() != null,
 			"contentVersion", Instant.now().toEpochMilli()));
+	}
+
+	// 새로 붙은 사진. Media 가 파일을 TEMP → ATTACHED 로 바꾼다 (통합본 25번, 토픽 nirvana.media.media-lifecycle)
+	public void recordMediaAttached(Program program, List<String> mediaUuids, UUID operatorUuid) {
+		recordMedia("MediaAttached", program, mediaUuids, operatorUuid);
+	}
+
+	// 빠진 사진 (통합본 26번)
+	public void recordMediaDetached(Program program, List<String> mediaUuids, UUID operatorUuid) {
+		recordMedia("MediaDetached", program, mediaUuids, operatorUuid);
+	}
+
+	// Kafka 키는 ownerType:ownerUuid. 발행기(#23)가 outbox 의 aggregateType·aggregateUuid 로 만든다
+	private void recordMedia(String eventType, Program program, List<String> mediaUuids, UUID operatorUuid) {
+		record(PROGRAM, program.getUuid(), eventType, fields(
+			"mediaUuids", mediaUuids,
+			"ownerType", PROGRAM,
+			"ownerUuid", program.getUuid(),
+			"actorUuid", operatorUuid.toString(),
+			"actorType", "OPERATOR"));
+	}
+
+	private String thumbnailUrl(Program program) {
+		return mediaRepository.findByProgramAndThumbnailedTrue(program).map(ProgramMedia::getMediaUrl).orElse(null);
 	}
 
 	private void record(String aggregateType, String aggregateUuid, String eventType,

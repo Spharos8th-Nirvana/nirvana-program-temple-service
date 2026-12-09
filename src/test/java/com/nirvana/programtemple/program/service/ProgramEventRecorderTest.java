@@ -24,6 +24,7 @@ import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ScheduleCloseType;
 import com.nirvana.programtemple.program.entity.ScheduleSale;
 import com.nirvana.programtemple.program.entity.ScheduleSlot;
+import com.nirvana.programtemple.program.repository.ProgramMediaRepository;
 import com.nirvana.programtemple.program.repository.ProgramOutboxEventRepository;
 import com.nirvana.programtemple.program.repository.TempleGateRepository;
 
@@ -39,8 +40,12 @@ class ProgramEventRecorderTest {
 	@Mock
 	private TempleGateRepository gateRepository;
 
+	@Mock
+	private ProgramMediaRepository mediaRepository;
+
 	private ProgramEventRecorder recorder() {
-		return new ProgramEventRecorder(new OutboxMessageFactory(objectMapper), outboxRepository, gateRepository);
+		return new ProgramEventRecorder(new OutboxMessageFactory(objectMapper), outboxRepository, gateRepository,
+			mediaRepository);
 	}
 
 	// 예약과 합의한 필드 (PRG-X-004, BK-48)

@@ -26,6 +26,7 @@ import com.nirvana.programtemple.program.entity.ProgramStatus;
 import com.nirvana.programtemple.program.entity.ProgramTimetable;
 import com.nirvana.programtemple.program.entity.ScheduleSale;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
+import com.nirvana.programtemple.program.repository.ProgramMediaRepository;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
 import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
 import com.nirvana.programtemple.program.repository.ProgramTimetableRepository;
@@ -49,6 +50,8 @@ public class ProgramCommandService {
 	private final ScheduleBookingClient bookingClient;
 	private final ScheduleSaleTracker saleTracker;
 	private final ProgramEventRecorder eventRecorder;
+	private final ProgramMediaRepository mediaRepository;
+	private final ProgramImageCommandService imageCommandService;
 
 	// [미구현] 사찰이 취소·환불 정책을 등록했는지 예약 서비스에 확인해야 한다 (정책은 Booking 소유)
 	@ProgramTransactional
@@ -59,8 +62,8 @@ public class ProgramCommandService {
 		permissionChecker.check(operatorUuid, request.templeUuid(), OperatorAction.PROGRAM_CREATE);
 		Program program = programRepository.save(request.toEntity(operatorUuid.toString()));
 		eventRecorder.recordProgramUpserted(program);
-		// 새 프로그램은 일정표가 없다
-		return ProgramManagementResponse.from(program, List.of());
+		// 새 프로그램은 일정표·이미지가 없다. 이미지는 판매 시작 전에 붙인다
+		return ProgramManagementResponse.from(program, List.of(), List.of());
 	}
 
 	@ProgramTransactional
@@ -74,7 +77,8 @@ public class ProgramCommandService {
 		// 응답에 새 updatedAt 을 담으려고 변경을 바로 내보낸다
 		programRepository.flush();
 		eventRecorder.recordProgramUpserted(program);
-		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	@ProgramTransactional
@@ -83,12 +87,14 @@ public class ProgramCommandService {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_STATUS_UPDATE);
 		validateNoOngoingBookingsBeforeStopping(program, request.status(), programUuid);
+		validateImageBeforeSelling(program, request.status());
 		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureProgram(program);
 		program.changeStatus(request.status(), operatorUuid.toString());
 		programRepository.flush();
 		saleTracker.publishChanges(before);
 		eventRecorder.recordProgramStatusChanged(program);
-		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	// [임의] 회차가 남아 있으면 삭제를 막는다. 회차를 먼저 지워야 한다
@@ -107,6 +113,7 @@ public class ProgramCommandService {
 			programRepository.flush();
 			eventRecorder.recordProgramStatusChanged(program);
 			timetableRepository.deleteAllByProgram(program);
+			imageCommandService.detachAll(program, operatorUuid);
 			programRepository.delete(program);
 			return;
 		}
@@ -150,6 +157,14 @@ public class ProgramCommandService {
 		Integer maxDayNo = timetableRepository.findMaxDayNo(program);
 		if (maxDayNo != null && maxDayNo > ProgramTimetable.lastDayNo(newNights)) {
 			throw new BusinessException(ProgramErrorCode.INVALID_TIMETABLE);
+		}
+	}
+
+	// 판매를 시작하려면 이미지가 1장 이상 있어야 한다 (PRG-I-002)
+	private void validateImageBeforeSelling(Program program, ProgramStatus newStatus) {
+		boolean starting = program.getStatus() != ProgramStatus.ACTIVE && newStatus == ProgramStatus.ACTIVE;
+		if (starting && !mediaRepository.existsByProgram(program)) {
+			throw new BusinessException(ProgramErrorCode.PROGRAM_IMAGE_REQUIRED);
 		}
 	}
 
