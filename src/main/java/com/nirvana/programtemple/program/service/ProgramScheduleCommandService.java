@@ -107,16 +107,16 @@ public class ProgramScheduleCommandService {
 		return new RecurringSchedulesResponse(created, skippedDates);
 	}
 
-	// 예약이 있는 회차는 날짜·정원을 바꿀 수 없다 (12/02 결정)
+	// 예약이 있는 회차는 날짜를 바꾸거나 정원을 줄일 수 없다. 정원 증가와 시간 변경은 할 수 있다 (PRG-S-008·009, 12/02·12/07 결정)
 	@ProgramTransactional
 	public ProgramScheduleResponse updateSchedule(UUID programUuid, UUID scheduleUuid,
 		UpdateProgramScheduleRequest request, UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_UPDATE);
 		ProgramSchedule schedule = getSchedule(program, scheduleUuid);
-		validateNoBookings(scheduleUuid);
 
 		ScheduleSlot newSlot = request.applyTo(schedule.getSlot());
+		validateBookedScheduleChange(schedule, scheduleUuid, newSlot, request.maxCapacity());
 		if (!newSlot.equals(schedule.getSlot())) {
 			validateNotPast(newSlot);
 			validateInProgramPeriod(program, newSlot);
@@ -220,8 +220,14 @@ public class ProgramScheduleCommandService {
 		}
 	}
 
-	private void validateNoBookings(UUID scheduleUuid) {
-		if (bookingClient.hasBookings(scheduleUuid)) {
+	// 날짜 변경·정원 축소는 예약이 없을 때만 (정원 증가·시간 변경은 예약이 있어도 된다)
+	private void validateBookedScheduleChange(ProgramSchedule schedule, UUID scheduleUuid, ScheduleSlot newSlot,
+		Integer newCapacity) {
+		ScheduleSlot current = schedule.getSlot();
+		boolean dateChanged = !newSlot.getOperationStartDate().equals(current.getOperationStartDate())
+			|| !newSlot.getOperationEndDate().equals(current.getOperationEndDate());
+		boolean capacityReduced = newCapacity != null && newCapacity < schedule.getMaxCapacity();
+		if ((dateChanged || capacityReduced) && bookingClient.hasBookings(scheduleUuid)) {
 			throw new BusinessException(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
 		}
 	}

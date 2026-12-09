@@ -230,7 +230,7 @@ class ProgramScheduleCommandServiceTest {
 	}
 
 	@Test
-	void updateSchedule_blockedWhenBookingsExist() {
+	void updateSchedule_blocksCapacityReductionWhenBookingsExist() {
 		ProgramSchedule schedule = new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20)
 			.toEntity(program, OPERATOR_UUID.toString());
 		given(programReader.getProgram(any())).willReturn(program);
@@ -238,11 +238,48 @@ class ProgramScheduleCommandServiceTest {
 		given(bookingClient.hasBookings(any())).willReturn(true);
 
 		assertThatThrownBy(() -> scheduleCommandService.updateSchedule(UUID.randomUUID(), UUID.randomUUID(),
-			new UpdateProgramScheduleRequest(null, null, null, null, 30), OPERATOR_UUID))
+			new UpdateProgramScheduleRequest(null, null, null, null, 10), OPERATOR_UUID))
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
 		assertThat(schedule.getMaxCapacity()).isEqualTo(20);
+	}
+
+	@Test
+	void updateSchedule_blocksDateChangeWhenBookingsExist() {
+		ProgramSchedule schedule = new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20)
+			.toEntity(program, OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		given(scheduleRepository.findByUuidAndProgram(anyString(), any())).willReturn(Optional.of(schedule));
+		given(bookingClient.hasBookings(any())).willReturn(true);
+
+		LocalDate newDay = DAY.plusDays(1);
+		assertThatThrownBy(() -> scheduleCommandService.updateSchedule(UUID.randomUUID(), UUID.randomUUID(),
+			new UpdateProgramScheduleRequest(newDay, newDay, null, null, null), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
+		assertThat(schedule.getSlot().getOperationStartDate()).isEqualTo(DAY);
+	}
+
+	// PRG-S-008·009: 예약이 있어도 정원 증가와 시간 변경은 된다
+	@Test
+	void updateSchedule_allowsCapacityIncreaseAndTimeChangeWhenBookingsExist() {
+		ProgramSchedule schedule = new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20)
+			.toEntity(program, OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		given(scheduleRepository.findByUuidAndProgram(anyString(), any())).willReturn(Optional.of(schedule));
+		given(scheduleRepository.existsByProgramAndSlotLock(any(), anyString())).willReturn(false);
+
+
+		ProgramScheduleResponse response = scheduleCommandService.updateSchedule(UUID.randomUUID(), UUID.randomUUID(),
+			new UpdateProgramScheduleRequest(null, null, LocalTime.of(15, 0), null, 30), OPERATOR_UUID);
+
+		assertThat(response.maxCapacity()).isEqualTo(30);
+		assertThat(response.startTime()).isEqualTo(LocalTime.of(15, 0));
+		verify(eventRecorder).recordScheduleCapacityChanged(schedule);
+		// 정원 증가·시간 변경은 예약 여부를 묻지 않는다
+		verify(bookingClient, never()).hasBookings(any());
 	}
 
 	@Test
