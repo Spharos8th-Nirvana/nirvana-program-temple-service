@@ -32,7 +32,8 @@ public class AdminProgramCommandService {
 		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureProgram(program);
 		program.suspendByAdmin(request.reason().strip(), adminUuid.toString());
 		recordStatusChanged(program, before);
-		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	@ProgramTransactional
@@ -41,7 +42,8 @@ public class AdminProgramCommandService {
 		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureProgram(program);
 		program.resumeByAdmin();
 		recordStatusChanged(program, before);
-		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	// version 이 올라간 뒤 기록하려고 먼저 내보낸다

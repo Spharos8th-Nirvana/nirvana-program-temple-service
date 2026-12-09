@@ -35,10 +35,12 @@ public record ProgramManagementResponse(
 	Instant adminSuspendedAt,
 	Instant createdAt,
 	Instant updatedAt,
-	List<ProgramTimetableResponse> timetables
+	List<ProgramTimetableResponse> timetables,
+	List<ProgramImageResponse> images
 ) {
 
-	public static ProgramManagementResponse from(Program program, List<ProgramTimetableResponse> timetables) {
+	public static ProgramManagementResponse from(Program program, List<ProgramTimetableResponse> timetables,
+		List<ProgramImageResponse> images) {
 		return new ProgramManagementResponse(
 			program.getUuid(),
 			program.getTempleUuid(),
@@ -63,6 +65,7 @@ public record ProgramManagementResponse(
 			UtcDateTimes.toInstant(program.getAdminSuspendedAt()),
 			UtcDateTimes.toInstant(program.getCreatedAt()),
 			UtcDateTimes.toInstant(program.getUpdatedAt()),
-			timetables);
+			timetables,
+			images);
 	}
 }

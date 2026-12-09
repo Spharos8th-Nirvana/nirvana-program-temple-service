@@ -200,6 +200,12 @@ public class Program {
 		this.adminSuspendedAt = null;
 	}
 
+	// 이미지만 바뀌어도 version 이 올라가야 카탈로그가 새 대표 이미지를 반영한다
+	public void markImagesChanged(String operatorUuid) {
+		this.updatedBy = operatorUuid;
+		this.updatedAt = UtcDateTimes.now();
+	}
+
 	// 행을 지우기 직전에 표시한다. 삭제 이벤트(deleted=true)를 만들 때만 쓴다 (결정 0015, 소프트 삭제는 SUSPENDED)
 	public void markDeleted(String operatorUuid) {
 		this.deletedAt = UtcDateTimes.now();

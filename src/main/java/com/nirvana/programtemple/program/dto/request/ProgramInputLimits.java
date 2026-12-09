@@ -28,4 +28,7 @@ public final class ProgramInputLimits {
 
 	private ProgramInputLimits() {
 	}
+
+	// [임의] programMedia.mediaUrl 칸 길이 (Media 서비스 mediaUrl 과 같게)
+	public static final int MEDIA_URL_MAX = 500;
 }
