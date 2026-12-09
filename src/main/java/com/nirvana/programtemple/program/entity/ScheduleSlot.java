@@ -80,6 +80,14 @@ public class ScheduleSlot {
 		return !at.isBefore(startDateTime()) && at.isBefore(endDateTime());
 	}
 
+	// 기준 시각 at 의 진행 단계: 입실 전 예정, 입실부터 퇴실 전까지 진행 중, 퇴실 시각부터 종료
+	public ScheduleProgress progressAt(LocalDateTime at) {
+		if (at.isBefore(startDateTime())) {
+			return ScheduleProgress.UPCOMING;
+		}
+		return at.isBefore(endDateTime()) ? ScheduleProgress.IN_PROGRESS : ScheduleProgress.ENDED;
+	}
+
 	// 박수 (퇴실일 − 입실일)
 	public long nights() {
 		return ChronoUnit.DAYS.between(operationStartDate, operationEndDate);
