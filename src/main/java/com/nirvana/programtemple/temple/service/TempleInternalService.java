@@ -2,16 +2,20 @@ package com.nirvana.programtemple.temple.service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
+import com.nirvana.programtemple.temple.dto.response.ActiveCancellationPolicyResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleBriefResponse;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
+import com.nirvana.programtemple.temple.repository.CancellationPolicyRuleRepository;
+import com.nirvana.programtemple.temple.repository.CancellationPolicySetRepository;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,8 @@ import lombok.RequiredArgsConstructor;
 public class TempleInternalService {
 
 	private final TempleRepository templeRepository;
+	private final CancellationPolicySetRepository policySetRepository;
+	private final CancellationPolicyRuleRepository policyRuleRepository;
 
 	public boolean canHostPrograms(UUID templeUuid) {
 		return templeRepository.findByUuid(templeUuid.toString())
@@ -74,5 +80,14 @@ public class TempleInternalService {
 	// 지역·사찰명(LIKE 패턴) 조건에 맞는 사찰 UUID. 프로그램 검색에서 쓴다
 	public List<String> findTempleUuids(String region, String keywordPattern) {
 		return templeRepository.findUuidsByRegionAndName(region, keywordPattern);
+	}
+
+	// 사찰의 활성 취소·환불 정책 (#86). 프로그램 등록 확인(PRG-P-021)과 상세 노출에 쓴다
+	// 사찰이 없거나 정책을 등록한 적이 없으면 empty. 사용자 화면에서도 쓰므로 운영자 권한은 보지 않는다
+	public Optional<ActiveCancellationPolicyResponse> getActiveCancellationPolicy(UUID templeUuid) {
+		return templeRepository.findByUuid(templeUuid.toString())
+			.flatMap(temple -> policySetRepository.findByTempleIdAndActiveTrue(temple.getId()))
+			.map(set -> ActiveCancellationPolicyResponse.from(set,
+				policyRuleRepository.findAllByPolicySetIdOrderByDeadlineDaysBeforeDesc(set.getId())));
 	}
 }
