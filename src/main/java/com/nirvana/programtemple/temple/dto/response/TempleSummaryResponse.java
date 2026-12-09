@@ -9,16 +9,19 @@ public record TempleSummaryResponse(
 	String region,
 	String address,
 	String contactNumber,
-	TempleStatus status
+	TempleStatus status,
+	// 대표 이미지 주소. 대표가 없으면 null (#25)
+	String thumbnailUrl
 ) {
 
-	public static TempleSummaryResponse from(Temple temple) {
+	public static TempleSummaryResponse from(Temple temple, String thumbnailUrl) {
 		return new TempleSummaryResponse(
 			temple.getUuid(),
 			temple.getName(),
 			temple.getRegion(),
 			temple.getAddress(),
 			temple.getContactNumber(),
-			temple.getStatus());
+			temple.getStatus(),
+			thumbnailUrl);
 	}
 }

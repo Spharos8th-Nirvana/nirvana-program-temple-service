@@ -21,6 +21,11 @@ public final class TempleInputLimits {
 	// DDL CK_temples_capacity: 1 이상
 	public static final int CAPACITY_MIN = 1;
 
+	// 사찰 이미지 (#25). 탭당 최대 장수는 12/9 확정. mediaUrl 길이는 docs/sql/261208_temple_media_url.sql
+	public static final int IMAGES_PER_USAGE_MAX = 10;
+	public static final int IMAGES_TOTAL_MAX = IMAGES_PER_USAGE_MAX * 2;
+	public static final int MEDIA_URL_MAX = 500;
+
 	private TempleInputLimits() {
 	}
 }

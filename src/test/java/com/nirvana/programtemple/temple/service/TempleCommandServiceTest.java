@@ -72,6 +72,9 @@ class TempleCommandServiceTest {
 	@Mock
 	private TempleEventRecorder eventRecorder;
 
+	@Mock
+	private TempleImageReader imageReader;
+
 	@InjectMocks
 	private TempleCommandService templeCommandService;
 

@@ -4,9 +4,12 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -52,4 +55,9 @@ public interface TempleRepository extends JpaRepository<Temple, Long> {
 		WHERE businessVerificationUuid = :uuid OR businessApprovalRequestUuid = :uuid
 		""", nativeQuery = true)
 	long countByBusinessSourceUuid(@Param("uuid") String uuid);
+
+	// 사찰 행은 안 바뀌어도 version 을 올려야 할 때(이미지 교체, #25). 쓰기 잠금도 함께 잡는다
+	@Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
+	@Query("SELECT t FROM Temple t WHERE t.uuid = :uuid")
+	Optional<Temple> findByUuidForVersionIncrement(@Param("uuid") String uuid);
 }
