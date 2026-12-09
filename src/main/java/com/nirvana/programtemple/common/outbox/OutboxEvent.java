@@ -56,6 +56,28 @@ public abstract class OutboxEvent {
 
 	private LocalDateTime publishedAt;
 
+	// 실패 n번째의 재시도 간격은 2^n 초, 최대 300초 (K-11). 10번째 실패면 포기한다 (FAILED, 수동으로 PENDING 복구)
+	private static final int MAX_ATTEMPTS = 10;
+	private static final long MAX_RETRY_DELAY_SECONDS = 300;
+
+	// 브로커가 받은 것을 확인한 뒤에만 부른다
+	public void markPublished() {
+		this.status = OutboxStatus.PUBLISHED;
+		this.publishedAt = UtcDateTimes.now();
+		this.lastError = null;
+	}
+
+	public void recordFailure(String error) {
+		this.attemptCount = attemptCount + 1;
+		this.lastError = error;
+		if (attemptCount >= MAX_ATTEMPTS) {
+			this.status = OutboxStatus.FAILED;
+			return;
+		}
+		long delaySeconds = Math.min(1L << attemptCount, MAX_RETRY_DELAY_SECONDS);
+		this.nextAttemptAt = UtcDateTimes.now().plusSeconds(delaySeconds);
+	}
+
 	protected OutboxEvent(OutboxMessage message) {
 		LocalDateTime now = UtcDateTimes.now();
 		this.eventId = message.eventId();
