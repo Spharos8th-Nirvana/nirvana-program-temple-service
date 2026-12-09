@@ -24,6 +24,7 @@ import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
 import com.nirvana.programtemple.program.dto.response.RecurringSchedulesResponse;
 import com.nirvana.programtemple.program.entity.HardDeleteWindow;
 import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ScheduleSale;
 import com.nirvana.programtemple.program.entity.ScheduleSlot;
@@ -57,6 +58,7 @@ public class ProgramScheduleCommandService {
 		ProgramSchedule schedule = request.toEntity(program, operatorUuid.toString());
 		validateNotPast(schedule.getSlot());
 		validateInProgramPeriod(program, schedule.getSlot());
+		validateNightsByCategory(program, schedule.getSlot().nights());
 		validateSlotAvailable(program, schedule.getSlotLock());
 		capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
 		ProgramSchedule saved = scheduleRepository.save(schedule);
@@ -71,6 +73,7 @@ public class ProgramScheduleCommandService {
 		CreateRecurringSchedulesRequest request, UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_CREATE);
+		validateNightsByCategory(program, request.nights());
 		List<LocalDate> startDates = request.startDates();
 		if (startDates.size() > CreateRecurringSchedulesRequest.MAX_OCCURRENCES) {
 			throw new BusinessException(ProgramErrorCode.TOO_MANY_RECURRING_SCHEDULES);
@@ -117,6 +120,7 @@ public class ProgramScheduleCommandService {
 		if (!newSlot.equals(schedule.getSlot())) {
 			validateNotPast(newSlot);
 			validateInProgramPeriod(program, newSlot);
+			validateNightsByCategory(program, newSlot.nights());
 		}
 		if (!newSlot.toSlotLock().equals(schedule.getSlotLock())) {
 			validateSlotAvailable(program, newSlot.toSlotLock());
@@ -219,6 +223,16 @@ public class ProgramScheduleCommandService {
 	private void validateNoBookings(UUID scheduleUuid) {
 		if (bookingClient.hasBookings(scheduleUuid)) {
 			throw new BusinessException(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
+		}
+	}
+
+	// 당일형은 0박, 숙박형은 1박 이상 회차만 열 수 있다 (PRG-S-004). 체험형·휴식형은 제한하지 않는다 [임의]
+	private void validateNightsByCategory(Program program, long nights) {
+		ProgramCategory category = program.getCategory();
+		boolean mismatch = (category == ProgramCategory.DAY && nights != 0)
+			|| (category == ProgramCategory.OVERNIGHT && nights < 1);
+		if (mismatch) {
+			throw new BusinessException(ProgramErrorCode.SCHEDULE_NIGHTS_MISMATCH);
 		}
 	}
 

@@ -20,6 +20,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -98,6 +100,49 @@ class ProgramScheduleCommandServiceTest {
 		assertThat(response.maxCapacity()).isEqualTo(20);
 		verify(eventRecorder).recordScheduleCreated(any(ProgramSchedule.class), any());
 		verify(eventRecorder).recordScheduleUpserted(any(ProgramSchedule.class));
+	}
+
+	// PRG-S-004: 당일형은 0박, 숙박형은 1박 이상
+	@ParameterizedTest
+	@CsvSource({"DAY,1", "OVERNIGHT,0"})
+	void createSchedule_rejectsNightsThatDoNotMatchCategory(ProgramCategory category, int nights) {
+		Program target = Program.builder()
+			.templeUuid(UUID.randomUUID().toString())
+			.name("프로그램")
+			.category(category)
+			.adultPrice(30000)
+			.youthPrice(20000)
+			.rules("이용규칙")
+			.createdBy(OPERATOR_UUID.toString())
+			.build();
+		given(programReader.getProgram(any())).willReturn(target);
+
+		assertThatThrownBy(() -> scheduleCommandService.createSchedule(UUID.randomUUID(),
+			new CreateProgramScheduleRequest(DAY, DAY.plusDays(nights), TWO_PM, SIX_PM, 20), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.SCHEDULE_NIGHTS_MISMATCH);
+		verify(scheduleRepository, never()).save(any());
+	}
+
+	@Test
+	void createSchedule_allowsAnyNightsForExperienceProgram() {
+		Program target = Program.builder()
+			.templeUuid(UUID.randomUUID().toString())
+			.name("프로그램")
+			.category(ProgramCategory.EXPERIENCE)
+			.adultPrice(30000)
+			.youthPrice(20000)
+			.rules("이용규칙")
+			.createdBy(OPERATOR_UUID.toString())
+			.build();
+		given(programReader.getProgram(any())).willReturn(target);
+		given(scheduleRepository.save(any(ProgramSchedule.class))).willAnswer(invocation -> invocation.getArgument(0));
+
+		ProgramScheduleResponse response = scheduleCommandService.createSchedule(UUID.randomUUID(),
+			new CreateProgramScheduleRequest(DAY, DAY.plusDays(2), TWO_PM, SIX_PM, 20), OPERATOR_UUID);
+
+		assertThat(response.maxCapacity()).isEqualTo(20);
 	}
 
 	@Test
@@ -262,7 +307,17 @@ class ProgramScheduleCommandServiceTest {
 	// 2027-01-01(금)부터 01-29까지 매주 금요일 → 1/1, 1/8, 1/15, 1/22, 1/29. 1/8 은 이미 있어서 건너뛴다
 	@Test
 	void createRecurringSchedules_createsEachWeekdayAndSkipsExistingSlot() {
-		given(programReader.getProgram(any())).willReturn(program);
+		// 1박 회차는 숙박형 프로그램에서만 열 수 있다 (PRG-S-004)
+		Program overnight = Program.builder()
+			.templeUuid(UUID.randomUUID().toString())
+			.name("템플스테이")
+			.category(ProgramCategory.OVERNIGHT)
+			.adultPrice(30000)
+			.youthPrice(20000)
+			.rules("이용규칙")
+			.createdBy(OPERATOR_UUID.toString())
+			.build();
+		given(programReader.getProgram(any())).willReturn(overnight);
 		given(scheduleRepository.existsByProgramAndSlotLock(any(), anyString()))
 			.willAnswer(invocation -> "2027-01-08T14:00:00".equals(invocation.getArgument(1)));
 		given(scheduleRepository.saveAll(anyList())).willAnswer(invocation -> invocation.getArgument(0));

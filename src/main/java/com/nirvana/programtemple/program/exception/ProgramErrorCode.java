@@ -32,7 +32,8 @@ public enum ProgramErrorCode implements ErrorCode {
 		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다."),
 	INVALID_PROGRAM_IMAGES(HttpStatus.BAD_REQUEST,
 		"이미지가 올바르지 않습니다. 최대 10장이며 대표 이미지는 1장, 같은 이미지는 한 번만 넣을 수 있습니다."),
-	PROGRAM_IMAGE_REQUIRED(HttpStatus.CONFLICT, "판매하려면 프로그램 이미지가 1장 이상 있어야 합니다.");
+	PROGRAM_IMAGE_REQUIRED(HttpStatus.CONFLICT, "판매하려면 프로그램 이미지가 1장 이상 있어야 합니다."),
+	SCHEDULE_NIGHTS_MISMATCH(HttpStatus.BAD_REQUEST, "당일형은 0박, 숙박형은 1박 이상의 회차만 열 수 있습니다.");
 
 	private final HttpStatus status;
 	private final String message;
