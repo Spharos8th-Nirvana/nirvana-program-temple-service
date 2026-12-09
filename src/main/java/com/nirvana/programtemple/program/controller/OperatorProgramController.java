@@ -22,17 +22,20 @@ import com.nirvana.internalauth.RequireAccountType;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
 import com.nirvana.programtemple.program.dto.request.CreateProgramRequest;
+import com.nirvana.programtemple.program.dto.request.ReplaceProgramImagesRequest;
 import com.nirvana.programtemple.program.dto.request.ReplaceProgramTimetablesRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
+import com.nirvana.programtemple.program.dto.response.ProgramImageResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramTimetableResponse;
 import com.nirvana.programtemple.program.service.ProgramCommandService;
+import com.nirvana.programtemple.program.service.ProgramImageCommandService;
 import com.nirvana.programtemple.program.service.ProgramTimetableCommandService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-// 사찰 운영자: 프로그램 등록·수정·상태 변경·삭제, 일정표 교체
+// 사찰 운영자: 프로그램 등록·수정·상태 변경·삭제, 일정표·이미지 교체
 // 운영자 조회는 OperatorMyProgramController (#42)
 @RequireAccountType(AccountType.OPERATOR)
 @RestController
@@ -42,6 +45,7 @@ public class OperatorProgramController {
 
 	private final ProgramCommandService programCommandService;
 	private final ProgramTimetableCommandService timetableCommandService;
+	private final ProgramImageCommandService imageCommandService;
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
@@ -73,6 +77,15 @@ public class OperatorProgramController {
 		@PathVariable UUID programUuid) {
 		programCommandService.deleteProgram(programUuid, operator.accountId());
 		return ResponseEntity.noContent().build();
+	}
+
+	// 이미지 통째 교체. 보낸 순서가 노출 순서. 판매 중이 아니면 빈 배열로 비울 수 있다 (#65)
+	@PutMapping("/{programUuid}/images")
+	public ApiResponse<List<ProgramImageResponse>> replaceImages(
+		@LoginAccount CurrentAccount operator,
+		@PathVariable UUID programUuid,
+		@Valid @RequestBody ReplaceProgramImagesRequest request) {
+		return ApiResponse.success(imageCommandService.replaceImages(programUuid, request, operator.accountId()));
 	}
 
 	// 일정표 통째 교체. 빈 배열이면 비운다 (#40)

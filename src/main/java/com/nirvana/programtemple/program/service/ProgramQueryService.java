@@ -58,7 +58,8 @@ public class ProgramQueryService {
 		Program program = programReader.getOnSaleProgram(programUuid);
 		TempleBrief temple = templeClient.getTempleBriefs(Set.of(program.getTempleUuid()))
 			.get(program.getTempleUuid());
-		return ProgramDetailResponse.from(program, temple, programReader.getTimetables(program));
+		return ProgramDetailResponse.from(program, temple, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	public PageResponse<ProgramSummaryResponse> listOnSalePrograms(ProgramSearchRequest condition,
@@ -88,7 +89,8 @@ public class ProgramQueryService {
 
 	public ProgramManagementResponse getProgram(UUID programUuid) {
 		Program program = programReader.getProgram(programUuid);
-		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	public PageResponse<ProgramSummaryResponse> listPrograms(AdminProgramSearchRequest condition,
@@ -121,7 +123,8 @@ public class ProgramQueryService {
 	public ProgramManagementResponse getMyProgram(UUID operatorUuid, UUID programUuid) {
 		UUID templeUuid = myTempleResolver.resolve(operatorUuid, OperatorAction.PROGRAM_READ);
 		Program program = programReader.getProgramOfTemple(programUuid, templeUuid);
-		return ProgramManagementResponse.from(program, programReader.getTimetables(program));
+		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
+			programReader.getImages(program));
 	}
 
 	// 한 페이지의 사찰을 한 번에 조회해 붙인다 (프로그램마다 묻지 않는다)
@@ -130,7 +133,8 @@ public class ProgramQueryService {
 			.map(Program::getTempleUuid)
 			.collect(Collectors.toSet());
 		Map<String, TempleBrief> temples = templeClient.getTempleBriefs(templeUuids);
+		Map<Long, String> thumbnails = programReader.getThumbnailUrls(page.getContent());
 		return PageResponse.of(page, program -> ProgramSummaryResponse.from(program,
-			temples.get(program.getTempleUuid())));
+			temples.get(program.getTempleUuid()), thumbnails.get(program.getId())));
 	}
 }

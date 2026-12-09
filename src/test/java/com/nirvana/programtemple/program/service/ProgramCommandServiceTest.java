@@ -32,6 +32,7 @@ import com.nirvana.programtemple.program.entity.Program;
 import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.entity.ProgramStatus;
 import com.nirvana.programtemple.program.exception.ProgramErrorCode;
+import com.nirvana.programtemple.program.repository.ProgramMediaRepository;
 import com.nirvana.programtemple.program.repository.ProgramRepository;
 import com.nirvana.programtemple.program.repository.ProgramScheduleRepository;
 import com.nirvana.programtemple.program.repository.ProgramTimetableRepository;
@@ -68,6 +69,12 @@ class ProgramCommandServiceTest {
 
 	@Mock
 	private ProgramEventRecorder eventRecorder;
+
+	@Mock
+	private ProgramMediaRepository mediaRepository;
+
+	@Mock
+	private ProgramImageCommandService imageCommandService;
 
 	@InjectMocks
 	private ProgramCommandService programCommandService;
@@ -142,6 +149,7 @@ class ProgramCommandServiceTest {
 		verify(bookingClient, never()).hasProgramBookingHistory(any());
 		verify(eventRecorder).recordProgramStatusChanged(program);
 		verify(timetableRepository).deleteAllByProgram(program);
+		verify(imageCommandService).detachAll(program, OPERATOR_UUID);
 		verify(programRepository).delete(program);
 		assertThat(program.getDeletedAt()).isNotNull();
 	}
@@ -240,12 +248,27 @@ class ProgramCommandServiceTest {
 		UUID programUuid = UUID.randomUUID();
 		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
 		given(programReader.getProgram(programUuid)).willReturn(program);
+		given(mediaRepository.existsByProgram(program)).willReturn(true);
 
 		programCommandService.changeProgramStatus(programUuid, new ChangeProgramStatusRequest(ProgramStatus.ACTIVE),
 			OPERATOR_UUID);
 
 		assertThat(program.getStatus()).isEqualTo(ProgramStatus.ACTIVE);
 		verify(bookingClient, never()).hasOngoingBookings(any());
+	}
+
+	@Test
+	void changeProgramStatus_rejectsStartingSaleWithoutImage() {
+		UUID programUuid = UUID.randomUUID();
+		Program program = createRequest().toEntity(OPERATOR_UUID.toString());
+		given(programReader.getProgram(programUuid)).willReturn(program);
+
+		assertThatThrownBy(() -> programCommandService.changeProgramStatus(programUuid,
+			new ChangeProgramStatusRequest(ProgramStatus.ACTIVE), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.PROGRAM_IMAGE_REQUIRED);
+		assertThat(program.getStatus()).isEqualTo(ProgramStatus.SUSPENDED);
 	}
 
 	private static Program activeProgram() {

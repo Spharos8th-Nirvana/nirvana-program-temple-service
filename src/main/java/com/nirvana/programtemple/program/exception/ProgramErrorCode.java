@@ -29,7 +29,10 @@ public enum ProgramErrorCode implements ErrorCode {
 	SCHEDULE_HAS_BOOKING_HISTORY(HttpStatus.CONFLICT, "예약이 확인되어 삭제할 수 없습니다."),
 	SCHEDULE_DELETE_PERIOD_PASSED(HttpStatus.CONFLICT, "오픈한 지 1주일이 지난 회차는 삭제할 수 없습니다. 판매를 중지해 주세요."),
 	INVALID_TIMETABLE(HttpStatus.BAD_REQUEST,
-		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다.");
+		"일정표가 올바르지 않습니다. 일차는 1부터 박수+1까지, 시작 시각은 끝 시각보다 빨라야 하며 최대 30줄입니다."),
+	INVALID_PROGRAM_IMAGES(HttpStatus.BAD_REQUEST,
+		"이미지가 올바르지 않습니다. 최대 10장이며 대표 이미지는 1장, 같은 이미지는 한 번만 넣을 수 있습니다."),
+	PROGRAM_IMAGE_REQUIRED(HttpStatus.CONFLICT, "판매하려면 프로그램 이미지가 1장 이상 있어야 합니다.");
 
 	private final HttpStatus status;
 	private final String message;
