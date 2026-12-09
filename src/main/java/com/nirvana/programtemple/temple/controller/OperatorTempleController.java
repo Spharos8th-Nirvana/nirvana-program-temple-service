@@ -20,6 +20,7 @@ import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
 import com.nirvana.programtemple.temple.dto.request.UpdateTempleRequest;
+import com.nirvana.programtemple.temple.dto.response.MyTempleResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
 import com.nirvana.programtemple.temple.service.TempleCommandService;
 import com.nirvana.programtemple.temple.service.TempleQueryService;
@@ -40,7 +41,7 @@ public class OperatorTempleController {
 
 	// 내 사찰. 공개 조회 /{templeUuid} 와 겹치지 않게 me 를 쓴다 (컨벤션 07, #42)
 	@GetMapping("/me")
-	public ApiResponse<TempleDetailResponse> getMyTemple(@LoginAccount CurrentAccount operator) {
+	public ApiResponse<MyTempleResponse> getMyTemple(@LoginAccount CurrentAccount operator) {
 		return ApiResponse.success(templeQueryService.getMyTemple(operator.accountId()));
 	}
 

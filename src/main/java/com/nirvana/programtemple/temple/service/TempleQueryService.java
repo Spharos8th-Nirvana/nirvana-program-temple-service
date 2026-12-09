@@ -14,10 +14,13 @@ import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
 import com.nirvana.programtemple.temple.dto.request.AdminTempleSearchRequest;
 import com.nirvana.programtemple.temple.dto.request.TempleSearchRequest;
+import com.nirvana.programtemple.temple.dto.response.MyTempleBusinessResponse;
+import com.nirvana.programtemple.temple.dto.response.MyTempleResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleSummaryResponse;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
+import com.nirvana.programtemple.temple.repository.BusinessApprovalRequestRepository;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -36,6 +39,7 @@ public class TempleQueryService {
 	private final TempleInternalService templeInternalService;
 	private final OperatorPermissionChecker permissionChecker;
 	private final TempleImageReader imageReader;
+	private final BusinessApprovalRequestRepository approvalRequestRepository;
 
 	public TempleDetailResponse getPublicTemple(UUID templeUuid) {
 		return toDetail(templeReader.getPublicTemple(templeUuid));
@@ -57,11 +61,22 @@ public class TempleQueryService {
 				pageQuery.toPageable(ADMIN_LIST_SORT)));
 	}
 
-	// 운영자용 내 사찰 (TEM-Q-008). 상태와 상관없이 본다
-	public TempleDetailResponse getMyTemple(UUID operatorUuid) {
+	// 운영자용 내 사찰 (TEM-Q-008). 상태와 상관없이 보고, 읽기 전용 사업자 정보를 함께 준다 (#73)
+	public MyTempleResponse getMyTemple(UUID operatorUuid) {
 		UUID templeUuid = templeInternalService.getMyTempleUuid(operatorUuid);
 		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_READ);
-		return toDetail(templeReader.getTemple(templeUuid));
+		Temple temple = templeReader.getTemple(templeUuid);
+		return MyTempleResponse.of(toDetail(temple), toBusiness(temple));
+	}
+
+	// 사찰에 연결된 승인 건. 연결이 없거나 건이 없으면 null
+	private MyTempleBusinessResponse toBusiness(Temple temple) {
+		if (temple.getBusinessApprovalRequestUuid() == null) {
+			return null;
+		}
+		return approvalRequestRepository.findByUuid(temple.getBusinessApprovalRequestUuid())
+			.map(MyTempleBusinessResponse::from)
+			.orElse(null);
 	}
 
 	private TempleDetailResponse toDetail(Temple temple) {
