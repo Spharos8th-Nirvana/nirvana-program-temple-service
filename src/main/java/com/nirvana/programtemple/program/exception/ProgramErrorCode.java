@@ -19,6 +19,8 @@ public enum ProgramErrorCode implements ErrorCode {
 	SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "회차를 찾을 수 없습니다."),
 	INVALID_SCHEDULE_PERIOD(HttpStatus.BAD_REQUEST, "회차의 끝 날짜·시각은 시작보다 빠를 수 없습니다."),
 	SCHEDULE_SLOT_DUPLICATED(HttpStatus.CONFLICT, "같은 시작 시각의 회차가 이미 있습니다."),
+	CANCELLATION_POLICY_REQUIRED(HttpStatus.CONFLICT,
+		"사찰에 취소·환불 정책이 없어 프로그램을 등록할 수 없습니다. 사찰의 취소·환불 정책을 먼저 등록해 주세요."),
 	TEMPLE_NOT_AVAILABLE(HttpStatus.BAD_REQUEST, "프로그램을 등록할 수 없는 사찰입니다."),
 	SCHEDULE_IN_PAST(HttpStatus.BAD_REQUEST, "이미 지난 시각으로 회차를 열거나 옮길 수 없습니다."),
 	SCHEDULE_OUT_OF_PROGRAM_PERIOD(HttpStatus.BAD_REQUEST, "회차 입실일이 프로그램 운영 기간을 벗어납니다."),

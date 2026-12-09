@@ -53,13 +53,16 @@ public class ProgramCommandService {
 	private final ProgramMediaRepository mediaRepository;
 	private final ProgramImageCommandService imageCommandService;
 
-	// [미구현] 사찰이 취소·환불 정책을 등록했는지 예약 서비스에 확인해야 한다 (정책은 Booking 소유)
+	// 사찰에 활성 취소·환불 정책이 있어야 프로그램을 등록할 수 있다 (PRG-P-021). 회차 생성은 확인하지 않는다 (PRG-P-022)
 	@ProgramTransactional
 	public ProgramManagementResponse createProgram(CreateProgramRequest request, UUID operatorUuid) {
 		if (!templeClient.canHostPrograms(request.templeUuid())) {
 			throw new BusinessException(ProgramErrorCode.TEMPLE_NOT_AVAILABLE);
 		}
 		permissionChecker.check(operatorUuid, request.templeUuid(), OperatorAction.PROGRAM_CREATE);
+		if (templeClient.getActiveCancellationPolicy(request.templeUuid()).isEmpty()) {
+			throw new BusinessException(ProgramErrorCode.CANCELLATION_POLICY_REQUIRED);
+		}
 		Program program = programRepository.save(request.toEntity(operatorUuid.toString()));
 		eventRecorder.recordProgramUpserted(program);
 		// 새 프로그램은 일정표·이미지가 없다. 이미지는 판매 시작 전에 붙인다

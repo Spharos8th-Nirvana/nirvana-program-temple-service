@@ -8,6 +8,8 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.common.time.UtcDateTimes;
+import com.nirvana.programtemple.program.client.ActiveCancellationPolicy;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramStatusRequest;
@@ -42,6 +45,8 @@ class ProgramCommandServiceTest {
 
 	private static final UUID OPERATOR_UUID = UUID.randomUUID();
 	private static final UUID TEMPLE_UUID = UUID.randomUUID();
+	private static final ActiveCancellationPolicy ACTIVE_POLICY = new ActiveCancellationPolicy("policy-1", 1,
+		List.of(new ActiveCancellationPolicy.Rule(7, 100)));
 
 	@Mock
 	private ProgramRepository programRepository;
@@ -82,12 +87,26 @@ class ProgramCommandServiceTest {
 	@Test
 	void createProgram_savesWhenTempleCanHostPrograms() {
 		given(templeClient.canHostPrograms(TEMPLE_UUID)).willReturn(true);
+		given(templeClient.getActiveCancellationPolicy(TEMPLE_UUID)).willReturn(Optional.of(ACTIVE_POLICY));
 		given(programRepository.save(any(Program.class))).willAnswer(invocation -> invocation.getArgument(0));
 
 		ProgramManagementResponse response = programCommandService.createProgram(createRequest(), OPERATOR_UUID);
 
 		assertThat(response.templeUuid()).isEqualTo(TEMPLE_UUID.toString());
 		assertThat(response.status()).isEqualTo(ProgramStatus.SUSPENDED);
+	}
+
+	// PRG-P-021: 활성 취소·환불 정책이 없는 사찰은 프로그램을 등록할 수 없다
+	@Test
+	void createProgram_rejectsTempleWithoutActiveCancellationPolicy() {
+		given(templeClient.canHostPrograms(TEMPLE_UUID)).willReturn(true);
+		given(templeClient.getActiveCancellationPolicy(TEMPLE_UUID)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> programCommandService.createProgram(createRequest(), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.CANCELLATION_POLICY_REQUIRED);
+		verify(programRepository, never()).save(any());
 	}
 
 	@Test

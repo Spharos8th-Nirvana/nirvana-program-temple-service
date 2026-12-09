@@ -3,6 +3,7 @@ package com.nirvana.programtemple.program.client;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -47,6 +48,15 @@ public class LocalTempleClient implements TempleClient {
 				TempleBriefResponse::templeUuid,
 				temple -> new TempleBrief(temple.templeUuid(), temple.name(), temple.region(), temple.address(),
 					temple.contactNumber())));
+	}
+
+	@Override
+	public Optional<ActiveCancellationPolicy> getActiveCancellationPolicy(UUID templeUuid) {
+		return templeInternalService.getActiveCancellationPolicy(templeUuid)
+			.map(policy -> new ActiveCancellationPolicy(policy.policyUuid(), policy.version(),
+				policy.rules().stream()
+					.map(rule -> new ActiveCancellationPolicy.Rule(rule.deadlineDaysBefore(), rule.refundRate()))
+					.toList()));
 	}
 
 	@Override
