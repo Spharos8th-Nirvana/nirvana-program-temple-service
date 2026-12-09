@@ -26,6 +26,13 @@ public final class TempleInputLimits {
 	public static final int IMAGES_TOTAL_MAX = IMAGES_PER_USAGE_MAX * 2;
 	public static final int MEDIA_URL_MAX = 500;
 
+	// 취소·환불 정책 (#72). 값 범위는 DDL CK_cancellationPolicyRules. 구간 최대 수는 정책 문서에 없어 임의로 둔다
+	public static final int POLICY_DEADLINE_DAYS_MIN = 0;
+	public static final int REFUND_RATE_MIN = 0;
+	public static final int REFUND_RATE_MAX = 100;
+	// [임의] 구간 최대 10줄
+	public static final int POLICY_RULES_MAX = 10;
+
 	private TempleInputLimits() {
 	}
 }
