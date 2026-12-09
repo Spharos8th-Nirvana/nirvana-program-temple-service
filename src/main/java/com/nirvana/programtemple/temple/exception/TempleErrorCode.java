@@ -33,7 +33,11 @@ public enum TempleErrorCode implements ErrorCode {
 	TOO_MANY_TEMPLE_IMAGES(HttpStatus.BAD_REQUEST, "이미지는 탭마다 최대 10장까지 등록할 수 있습니다."),
 	INVALID_REPRESENTATIVE_IMAGE(HttpStatus.BAD_REQUEST, "대표 이미지는 정확히 1장이어야 합니다."),
 	DUPLICATE_TEMPLE_IMAGE(HttpStatus.BAD_REQUEST, "같은 이미지를 두 번 등록할 수 없습니다."),
-	INVALID_MEDIA_URL(HttpStatus.BAD_REQUEST, "이미지 주소 형식이 올바르지 않습니다.");
+	INVALID_MEDIA_URL(HttpStatus.BAD_REQUEST, "이미지 주소 형식이 올바르지 않습니다."),
+
+	// 취소·환불 정책
+	DUPLICATE_POLICY_DEADLINE(HttpStatus.BAD_REQUEST, "같은 기한의 구간을 두 번 등록할 수 없습니다."),
+	CANCELLATION_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "등록된 취소·환불 정책이 없습니다.");
 
 	private final HttpStatus status;
 	private final String message;

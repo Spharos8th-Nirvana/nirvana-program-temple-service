@@ -5,6 +5,7 @@ import static com.nirvana.programtemple.common.util.PatchValues.orKeep;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.time.format.DateTimeFormatter;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
@@ -85,6 +86,11 @@ public class ScheduleSlot {
 			return ScheduleProgress.UPCOMING;
 		}
 		return at.isBefore(endDateTime()) ? ScheduleProgress.IN_PROGRESS : ScheduleProgress.ENDED;
+	}
+
+	// 박수 (퇴실일 − 입실일)
+	public long nights() {
+		return ChronoUnit.DAYS.between(operationStartDate, operationEndDate);
 	}
 
 	public LocalDateTime startDateTime() {
