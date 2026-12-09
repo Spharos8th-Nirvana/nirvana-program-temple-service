@@ -132,12 +132,12 @@ public class ProgramCommandService {
 	}
 
 	// PRG-P-009: 활성 회차가 있으면 종류를 바꿀 수 없다. 같은 종류를 다시 보내는 것은 변경이 아니다
-	// [임의] 활성 회차 = 판매 중(ACTIVE)이고 퇴실일이 지나지 않은 회차
+	// 활성 회차 = 폐지(INACTIVE)가 아닌 회차(PRG-C-003 의 표현). [임의] 퇴실일이 지난 회차는 뺀다
 	private void validateCategoryChange(Program program, ProgramCategory newCategory) {
 		if (newCategory == null || newCategory == program.getCategory()) {
 			return;
 		}
-		if (scheduleRepository.existsActiveNotEndedOfProgram(program, KstDateTimes.today())) {
+		if (scheduleRepository.existsLiveNotEndedOfProgram(program, KstDateTimes.today())) {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_CATEGORY_LOCKED);
 		}
 	}

@@ -208,7 +208,7 @@ class ProgramCommandServiceTest {
 	@Test
 	void updateProgram_rejectsCategoryChangeWhileActiveScheduleExists() {
 		Program program = givenProgram();
-		given(scheduleRepository.existsActiveNotEndedOfProgram(any(), any())).willReturn(true);
+		given(scheduleRepository.existsLiveNotEndedOfProgram(any(), any())).willReturn(true);
 
 		assertThatThrownBy(() -> programCommandService.updateProgram(UUID.randomUUID(),
 			categoryRequest(ProgramCategory.OVERNIGHT), OPERATOR_UUID))
@@ -234,7 +234,7 @@ class ProgramCommandServiceTest {
 
 		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.DAY), OPERATOR_UUID);
 
-		verify(scheduleRepository, never()).existsActiveNotEndedOfProgram(any(), any());
+		verify(scheduleRepository, never()).existsLiveNotEndedOfProgram(any(), any());
 	}
 
 	private static UpdateProgramRequest categoryRequest(ProgramCategory category) {

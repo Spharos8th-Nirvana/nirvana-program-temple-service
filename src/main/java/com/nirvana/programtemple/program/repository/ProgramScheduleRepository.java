@@ -27,14 +27,14 @@ public interface ProgramScheduleRepository extends JpaRepository<ProgramSchedule
 
 	boolean existsByProgramAndSlotLock(Program program, String slotLock);
 
-	// 판매 중(ACTIVE)이고 퇴실일이 from 이후인 회차가 있는지. 프로그램 종류 변경 제한용 (PRG-P-009)
+	// 폐지(INACTIVE)가 아니고 퇴실일이 from 이후인 회차가 있는지. 판매 중지(SUSPENDED)도 다시 열 수 있어 포함한다. 프로그램 종류 변경 제한용 (PRG-P-009)
 	@Query("""
 		SELECT COUNT(s) > 0 FROM ProgramSchedule s
 		WHERE s.program = :program
-		  AND s.status = com.nirvana.programtemple.program.entity.ProgramScheduleStatus.ACTIVE
+		  AND s.status <> com.nirvana.programtemple.program.entity.ProgramScheduleStatus.INACTIVE
 		  AND s.slot.operationEndDate >= :from
 		""")
-	boolean existsActiveNotEndedOfProgram(@Param("program") Program program, @Param("from") LocalDate from);
+	boolean existsLiveNotEndedOfProgram(@Param("program") Program program, @Param("from") LocalDate from);
 
 	// 사찰의 판매 중(ACTIVE) 회차 중 날짜가 from~to 와 겹칠 수 있는 것. 시각까지 겹치는지는 호출한 쪽이 본다
 	// 같은 사찰 정원 합산용 (D-01 B). 삭제된 프로그램·회차는 빠진다
