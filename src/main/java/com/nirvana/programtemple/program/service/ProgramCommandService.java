@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.time.KstDateTimes;
 import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.program.client.ScheduleBookingClient;
 import com.nirvana.programtemple.program.client.TempleClient;
@@ -19,6 +20,7 @@ import com.nirvana.programtemple.program.dto.request.UpdateProgramRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
 import com.nirvana.programtemple.program.entity.HardDeleteWindow;
 import com.nirvana.programtemple.program.entity.Program;
+import com.nirvana.programtemple.program.entity.ProgramCategory;
 import com.nirvana.programtemple.program.entity.ProgramSchedule;
 import com.nirvana.programtemple.program.entity.ProgramStatus;
 import com.nirvana.programtemple.program.entity.ProgramTimetable;
@@ -70,6 +72,7 @@ public class ProgramCommandService {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.PROGRAM_UPDATE);
 		validateTimetableFitsNights(program, request.nights());
+		validateCategoryChange(program, request.category());
 		program.updateInfo(request.toChange(), operatorUuid.toString());
 		// 응답에 새 updatedAt 을 담으려고 변경을 바로 내보낸다
 		programRepository.flush();
@@ -135,6 +138,17 @@ public class ProgramCommandService {
 	// 프로그램이 속한 사찰 기준으로 권한을 확인한다
 	private void checkPermission(Program program, UUID operatorUuid, OperatorAction action) {
 		permissionChecker.check(operatorUuid, UUID.fromString(program.getTempleUuid()), action);
+	}
+
+	// PRG-P-009: 활성 회차가 있으면 종류를 바꿀 수 없다. 같은 종류를 다시 보내는 것은 변경이 아니다
+	// 활성 회차 = 폐지(INACTIVE)가 아닌 회차(PRG-C-003 의 표현). [임의] 퇴실일이 지난 회차는 뺀다
+	private void validateCategoryChange(Program program, ProgramCategory newCategory) {
+		if (newCategory == null || newCategory == program.getCategory()) {
+			return;
+		}
+		if (scheduleRepository.existsLiveNotEndedOfProgram(program, KstDateTimes.today())) {
+			throw new BusinessException(ProgramErrorCode.PROGRAM_CATEGORY_LOCKED);
+		}
 	}
 
 	// 설계안 5장 6번: 박수를 줄여 일정표에 범위 밖 일차가 남게 되면 거절한다 (일정표를 먼저 고쳐야 한다)

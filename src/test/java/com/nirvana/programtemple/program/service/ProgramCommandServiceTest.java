@@ -214,6 +214,43 @@ class ProgramCommandServiceTest {
 	}
 
 	@Test
+	void updateProgram_rejectsCategoryChangeWhileActiveScheduleExists() {
+		Program program = givenProgram();
+		given(scheduleRepository.existsLiveNotEndedOfProgram(any(), any())).willReturn(true);
+
+		assertThatThrownBy(() -> programCommandService.updateProgram(UUID.randomUUID(),
+			categoryRequest(ProgramCategory.OVERNIGHT), OPERATOR_UUID))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(ProgramErrorCode.PROGRAM_CATEGORY_LOCKED);
+		assertThat(program.getCategory()).isEqualTo(ProgramCategory.DAY);
+	}
+
+	@Test
+	void updateProgram_changesCategoryWithoutActiveSchedule() {
+		Program program = givenProgram();
+
+		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.EXPERIENCE),
+			OPERATOR_UUID);
+
+		assertThat(program.getCategory()).isEqualTo(ProgramCategory.EXPERIENCE);
+	}
+
+	@Test
+	void updateProgram_sameCategoryPassesEvenWithActiveSchedule() {
+		givenProgram();
+
+		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.DAY), OPERATOR_UUID);
+
+		verify(scheduleRepository, never()).existsLiveNotEndedOfProgram(any(), any());
+	}
+
+	private static UpdateProgramRequest categoryRequest(ProgramCategory category) {
+		return new UpdateProgramRequest(null, category, null, null, null, null, null, null, null, null, null, null,
+			null, null, null, null);
+	}
+
+	@Test
 	void changeProgramStatus_rejectsStoppingActiveProgramWithOngoingBookings() {
 		UUID programUuid = UUID.randomUUID();
 		Program program = activeProgram();
