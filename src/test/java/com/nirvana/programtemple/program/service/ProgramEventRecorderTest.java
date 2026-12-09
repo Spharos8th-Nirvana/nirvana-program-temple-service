@@ -61,11 +61,29 @@ class ProgramEventRecorderTest {
 		assertThat(json.get("scheduleUuid").asText()).isEqualTo(schedule.getUuid());
 		assertThat(json.get("programUuid").asText()).isEqualTo(schedule.getProgram().getUuid());
 		assertThat(json.get("startDate").asText()).isEqualTo("2027-01-10");
-		assertThat(json.get("maxCapacity").asInt()).isEqualTo(10);
+		// 예약 수신 형식: 정원은 capacity, 퇴실일 endDate 는 선택
+		assertThat(json.get("capacity").asInt()).isEqualTo(10);
+		assertThat(json.has("maxCapacity")).isFalse();
+		assertThat(json.get("endDate").asText()).isEqualTo("2027-01-10");
 		assertThat(json.get("bookable").asBoolean()).isTrue();
 		assertThat(json.get("saleVersion").asInt()).isEqualTo(1);
 		assertThat(message.hasNonNull("eventId")).isTrue();
 		assertThat(message.hasNonNull("occurredAt")).isTrue();
+	}
+
+	// 예약은 capacity(새 정원 절대값)를 읽는다
+	@Test
+	void capacityChangedCarriesCapacity() throws Exception {
+		ProgramSchedule schedule = schedule();
+
+		recorder().recordScheduleCapacityChanged(schedule);
+
+		JsonNode message = savedMessage();
+		JsonNode json = message.get("payload");
+		assertThat(message.get("eventType").asText()).isEqualTo("ScheduleCapacityChanged");
+		assertThat(json.get("scheduleUuid").asText()).isEqualTo(schedule.getUuid());
+		assertThat(json.get("capacity").asInt()).isEqualTo(10);
+		assertThat(json.has("maxCapacity")).isFalse();
 	}
 
 	@Test

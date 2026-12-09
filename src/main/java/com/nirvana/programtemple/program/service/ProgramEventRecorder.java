@@ -76,6 +76,7 @@ public class ProgramEventRecorder {
 	}
 
 	// 회차 생성 (PRG-X-004). 예약은 재고 행이 없을 때만 만든다
+	// 정원 칸은 예약 수신 형식에 맞춰 capacity 다 (통합본 D-6). endDate 는 예약이 선택으로 읽는다
 	// [임의] 예약 재고(scheduleInventory)에 templeUuid 칸이 있어 같이 담는다
 	public void recordScheduleCreated(ProgramSchedule schedule, ScheduleSale sale) {
 		record(SCHEDULE, schedule.getUuid(), "ScheduleCreated", fields(
@@ -83,7 +84,8 @@ public class ProgramEventRecorder {
 			"programUuid", schedule.getProgram().getUuid(),
 			"templeUuid", schedule.getProgram().getTempleUuid(),
 			"startDate", schedule.getSlot().getOperationStartDate(),
-			"maxCapacity", schedule.getMaxCapacity(),
+			"endDate", schedule.getSlot().getOperationEndDate(),
+			"capacity", schedule.getMaxCapacity(),
 			"bookable", sale.bookable(),
 			"saleVersion", schedule.getSaleVersion()));
 	}
@@ -92,7 +94,7 @@ public class ProgramEventRecorder {
 	public void recordScheduleCapacityChanged(ProgramSchedule schedule) {
 		record(SCHEDULE, schedule.getUuid(), "ScheduleCapacityChanged", fields(
 			"scheduleUuid", schedule.getUuid(),
-			"maxCapacity", schedule.getMaxCapacity()));
+			"capacity", schedule.getMaxCapacity()));
 	}
 
 	// 최종 판매 가능 여부가 바뀜 (PRG-X-006). saleVersion 을 올린 뒤 부른다
