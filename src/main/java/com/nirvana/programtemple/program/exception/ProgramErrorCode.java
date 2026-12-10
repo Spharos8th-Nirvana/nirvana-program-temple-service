@@ -35,6 +35,7 @@ public enum ProgramErrorCode implements ErrorCode {
 	INVALID_PROGRAM_IMAGES(HttpStatus.BAD_REQUEST,
 		"이미지가 올바르지 않습니다. 최대 10장이며 대표 이미지는 1장, 같은 이미지는 한 번만 넣을 수 있습니다."),
 	PROGRAM_IMAGE_REQUIRED(HttpStatus.CONFLICT, "판매하려면 프로그램 이미지가 1장 이상 있어야 합니다."),
+	SCHEDULE_NIGHTS_MISMATCH(HttpStatus.BAD_REQUEST, "회차의 박수는 프로그램의 박수와 같아야 합니다."),
 	PROGRAM_CATEGORY_LOCKED(HttpStatus.CONFLICT,
 		"활성 회차가 있는 프로그램은 종류를 바꿀 수 없습니다. 회차를 정리한 뒤 바꿔 주세요.");
 
