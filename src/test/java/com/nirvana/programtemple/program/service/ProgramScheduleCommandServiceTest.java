@@ -282,6 +282,40 @@ class ProgramScheduleCommandServiceTest {
 		verify(bookingClient, never()).hasBookings(any());
 	}
 
+	// 예약이 없는 회차의 날짜 변경: ScheduleUpdated 한 건만 보내고 정원 변경 이벤트는 생략한다
+	@Test
+	void updateSchedule_recordsScheduleUpdatedOnlyWhenDateChanges() {
+		ProgramSchedule schedule = new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20)
+			.toEntity(program, OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		given(scheduleRepository.findByUuidAndProgram(anyString(), any())).willReturn(Optional.of(schedule));
+		given(scheduleRepository.existsByProgramAndSlotLock(any(), anyString())).willReturn(false);
+
+		LocalDate newDay = DAY.plusDays(1);
+		scheduleCommandService.updateSchedule(UUID.randomUUID(), UUID.randomUUID(),
+			new UpdateProgramScheduleRequest(newDay, newDay, null, null, 30), OPERATOR_UUID);
+
+		verify(eventRecorder).recordScheduleUpdated(eq(schedule), any());
+		verify(eventRecorder, never()).recordScheduleCapacityChanged(any());
+		verify(eventRecorder).recordScheduleUpserted(schedule);
+	}
+
+	@Test
+	void updateSchedule_recordsNoReservationEventWhenOnlyTimeChanges() {
+		ProgramSchedule schedule = new CreateProgramScheduleRequest(DAY, DAY, TWO_PM, SIX_PM, 20)
+			.toEntity(program, OPERATOR_UUID.toString());
+		given(programReader.getProgram(any())).willReturn(program);
+		given(scheduleRepository.findByUuidAndProgram(anyString(), any())).willReturn(Optional.of(schedule));
+		given(scheduleRepository.existsByProgramAndSlotLock(any(), anyString())).willReturn(false);
+
+		scheduleCommandService.updateSchedule(UUID.randomUUID(), UUID.randomUUID(),
+			new UpdateProgramScheduleRequest(null, null, LocalTime.of(15, 0), null, null), OPERATOR_UUID);
+
+		verify(eventRecorder, never()).recordScheduleUpdated(any(), any());
+		verify(eventRecorder, never()).recordScheduleCapacityChanged(any());
+		verify(eventRecorder).recordScheduleUpserted(schedule);
+	}
+
 	@Test
 	void deleteSchedule_removesRowBeforeProgramOpens() {
 		ProgramSchedule schedule = givenSchedule();

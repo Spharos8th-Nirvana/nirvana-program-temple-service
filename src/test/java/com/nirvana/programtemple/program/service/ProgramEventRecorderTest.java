@@ -72,6 +72,26 @@ class ProgramEventRecorderTest {
 		assertThat(message.hasNonNull("occurredAt")).isTrue();
 	}
 
+	// 날짜 변경: ScheduleCreated 와 같은 필드 (12/9 예약 합의)
+	@Test
+	void scheduleUpdatedCarriesSameFieldsAsCreated() throws Exception {
+		ProgramSchedule schedule = schedule();
+
+		recorder().recordScheduleUpdated(schedule, new ScheduleSale(true, null));
+
+		JsonNode message = savedMessage();
+		JsonNode json = message.get("payload");
+		assertThat(message.get("eventType").asText()).isEqualTo("ScheduleUpdated");
+		assertThat(json.get("scheduleUuid").asText()).isEqualTo(schedule.getUuid());
+		assertThat(json.get("programUuid").asText()).isEqualTo(schedule.getProgram().getUuid());
+		assertThat(json.get("templeUuid").asText()).isEqualTo(schedule.getProgram().getTempleUuid());
+		assertThat(json.get("startDate").asText()).isEqualTo("2027-01-10");
+		assertThat(json.get("endDate").asText()).isEqualTo("2027-01-10");
+		assertThat(json.get("capacity").asInt()).isEqualTo(10);
+		assertThat(json.get("bookable").asBoolean()).isTrue();
+		assertThat(json.get("saleVersion").asInt()).isEqualTo(1);
+	}
+
 	// 예약은 capacity(새 정원 절대값)를 읽는다
 	@Test
 	void capacityChangedCarriesCapacity() throws Exception {

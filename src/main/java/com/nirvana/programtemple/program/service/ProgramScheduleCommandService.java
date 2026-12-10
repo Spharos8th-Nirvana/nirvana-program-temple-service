@@ -126,16 +126,25 @@ public class ProgramScheduleCommandService {
 			validateSlotAvailable(program, newSlot.toSlotLock());
 		}
 		Integer previousCapacity = schedule.getMaxCapacity();
+		boolean dateChanged = isDateChanged(schedule.getSlot(), newSlot);
 		schedule.update(newSlot, request.maxCapacity(), operatorUuid.toString());
 		// 바뀐 날짜·정원으로 다시 합산한다. 넘으면 예외로 트랜잭션이 되돌아간다
 		if (schedule.getStatus().isSellable()) {
 			capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
 		}
-		if (!schedule.getMaxCapacity().equals(previousCapacity)) {
+		// 날짜가 바뀌면 ScheduleUpdated 가 정원도 담고 있어 정원 변경 이벤트는 따로 보내지 않는다. 시간만 바뀌면 예약용 이벤트는 없다
+		if (dateChanged) {
+			eventRecorder.recordScheduleUpdated(schedule, saleTracker.current(schedule));
+		} else if (!schedule.getMaxCapacity().equals(previousCapacity)) {
 			eventRecorder.recordScheduleCapacityChanged(schedule);
 		}
 		eventRecorder.recordScheduleUpserted(schedule);
 		return ProgramScheduleResponse.from(schedule);
+	}
+
+	private static boolean isDateChanged(ScheduleSlot current, ScheduleSlot changed) {
+		return !current.getOperationStartDate().equals(changed.getOperationStartDate())
+			|| !current.getOperationEndDate().equals(changed.getOperationEndDate());
 	}
 
 	// 판매 상태 변경은 예약이 있어도 할 수 있다. 이미 시작된 예약은 끝까지 진행된다 (정책 11/23)
