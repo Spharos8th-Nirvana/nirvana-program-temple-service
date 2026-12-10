@@ -238,28 +238,28 @@ class ProgramCommandServiceTest {
 		given(scheduleRepository.existsLiveNotEndedOfProgram(any(), any())).willReturn(true);
 
 		assertThatThrownBy(() -> programCommandService.updateProgram(UUID.randomUUID(),
-			categoryRequest(ProgramCategory.OVERNIGHT), OPERATOR_UUID))
+			categoryRequest(ProgramCategory.TEMPLE_FOOD), OPERATOR_UUID))
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ProgramErrorCode.PROGRAM_CATEGORY_LOCKED);
-		assertThat(program.getCategory()).isEqualTo(ProgramCategory.DAY);
+		assertThat(program.getCategory()).isEqualTo(ProgramCategory.TEMPLE_STAY);
 	}
 
 	@Test
 	void updateProgram_changesCategoryWithoutActiveSchedule() {
 		Program program = givenProgram();
 
-		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.EXPERIENCE),
+		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.OTHER),
 			OPERATOR_UUID);
 
-		assertThat(program.getCategory()).isEqualTo(ProgramCategory.EXPERIENCE);
+		assertThat(program.getCategory()).isEqualTo(ProgramCategory.OTHER);
 	}
 
 	@Test
 	void updateProgram_sameCategoryPassesEvenWithActiveSchedule() {
 		givenProgram();
 
-		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.DAY), OPERATOR_UUID);
+		programCommandService.updateProgram(UUID.randomUUID(), categoryRequest(ProgramCategory.TEMPLE_STAY), OPERATOR_UUID);
 
 		verify(scheduleRepository, never()).existsLiveNotEndedOfProgram(any(), any());
 	}
@@ -367,7 +367,7 @@ class ProgramCommandServiceTest {
 	}
 
 	private static CreateProgramRequest createRequest() {
-		return new CreateProgramRequest(TEMPLE_UUID, "템플스테이", ProgramCategory.DAY, null, 30000, 20000, null,
+		return new CreateProgramRequest(TEMPLE_UUID, "템플스테이", ProgramCategory.TEMPLE_STAY, null, 30000, 20000, null,
 			null, null, null, null, null, "이용규칙", null, null, null);
 	}
 }

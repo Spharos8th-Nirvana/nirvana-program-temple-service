@@ -59,7 +59,7 @@ class ProgramTimetableTest {
 		return Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("템플스테이")
-			.category(nights == 0 ? ProgramCategory.DAY : ProgramCategory.OVERNIGHT)
+			.category(ProgramCategory.TEMPLE_STAY)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.nights(nights)

@@ -15,7 +15,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
 // 일반 사용자 프로그램 목록 조건 (와이어프레임 프로그램 메인 필터, PRG-Q-003·004·006·009)
-// ?keyword=템플&region=11&category=OVERNIGHT&date=2026-12-20&languageSupport=true&minPrice=0&maxPrice=50000
+// ?keyword=템플&region=11&category=TEMPLE_STAY&date=2026-12-20&languageSupport=true&minPrice=0&maxPrice=50000
 // - keyword: 프로그램명 또는 사찰명 부분 일치
 // - date: 그날 입실하는 판매 중 회차가 있는 프로그램
 // - minPrice·maxPrice: 성인 참가비 기준

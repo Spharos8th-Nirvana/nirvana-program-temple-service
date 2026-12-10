@@ -80,7 +80,7 @@ class ProgramScheduleCommandServiceTest {
 	private final Program program = Program.builder()
 		.templeUuid(UUID.randomUUID().toString())
 		.name("템플스테이")
-		.category(ProgramCategory.DAY)
+		.category(ProgramCategory.TEMPLE_STAY)
 		.adultPrice(30000)
 		.youthPrice(20000)
 		.rules("이용규칙")
@@ -102,14 +102,15 @@ class ProgramScheduleCommandServiceTest {
 		verify(eventRecorder).recordScheduleUpserted(any(ProgramSchedule.class));
 	}
 
-	// PRG-S-004: 당일형은 0박, 숙박형은 1박 이상
+	// PRG-S-004: 회차의 박수는 프로그램의 박수와 같아야 한다 (12/10 결정)
 	@ParameterizedTest
-	@CsvSource({"DAY,1", "OVERNIGHT,0"})
-	void createSchedule_rejectsNightsThatDoNotMatchCategory(ProgramCategory category, int nights) {
+	@CsvSource({"0,1", "1,0", "1,2"})
+	void createSchedule_rejectsNightsThatDoNotMatchProgram(int programNights, int nights) {
 		Program target = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("프로그램")
-			.category(category)
+			.category(ProgramCategory.TEMPLE_STAY)
+			.nights(programNights)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.rules("이용규칙")
@@ -126,11 +127,12 @@ class ProgramScheduleCommandServiceTest {
 	}
 
 	@Test
-	void createSchedule_allowsAnyNightsForExperienceProgram() {
+	void createSchedule_allowsNightsEqualToProgramNights() {
 		Program target = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("프로그램")
-			.category(ProgramCategory.EXPERIENCE)
+			.category(ProgramCategory.OTHER)
+			.nights(2)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.rules("이용규칙")
@@ -378,11 +380,12 @@ class ProgramScheduleCommandServiceTest {
 	// 2027-01-01(금)부터 01-29까지 매주 금요일 → 1/1, 1/8, 1/15, 1/22, 1/29. 1/8 은 이미 있어서 건너뛴다
 	@Test
 	void createRecurringSchedules_createsEachWeekdayAndSkipsExistingSlot() {
-		// 1박 회차는 숙박형 프로그램에서만 열 수 있다 (PRG-S-004)
+		// 1박 회차는 1박으로 등록한 프로그램에서만 열 수 있다 (PRG-S-004)
 		Program overnight = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("템플스테이")
-			.category(ProgramCategory.OVERNIGHT)
+			.category(ProgramCategory.TEMPLE_STAY)
+			.nights(1)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.rules("이용규칙")
@@ -426,7 +429,7 @@ class ProgramScheduleCommandServiceTest {
 		Program periodProgram = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("겨울 템플스테이")
-			.category(ProgramCategory.OVERNIGHT)
+			.category(ProgramCategory.TEMPLE_STAY)
 			.adultPrice(60000)
 			.youthPrice(40000)
 			.rules("이용규칙")
