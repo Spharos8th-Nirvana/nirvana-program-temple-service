@@ -48,6 +48,12 @@ nirvana:
     create-topics: ${EVENT_CREATE_TOPICS:true}
     replication-factor: ${KAFKA_REPLICATION_FACTOR:3}
 
+  # 운영자 사찰 권한 확인을 Member 인가 API 로 한다. 끄면 사찰 등록자(OWNER)만 통과시키는 임시 구현을 쓴다
+  # Member 에 운영자 소속이 채워진 뒤에 켠다 (켜고 소속이 없으면 모두 거부된다)
+  member:
+    authorization-enabled: ${MEMBER_AUTHORIZATION_ENABLED:false}
+    base-url: ${MEMBER_SERVICE_URL:http://member-service:8082}
+
 eureka:
   client:
     enabled: false   # 로컬에서는 Eureka 없이 실행 (서버는 aws 프로필에서 켠다)
