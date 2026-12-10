@@ -41,8 +41,8 @@ public enum TempleStatus {
 		return this == PROGRAM_SELLING_STATUS;
 	}
 
-	// 사찰이 PREPARING 이어도 프로그램을 등록할 수 있다 (D-06 A). 폐쇄된 사찰만 막는다
+	// 프로그램은 PREPARING(개설 직후 초기 세팅, D-06 A)·ACTIVE 일 때만 등록할 수 있다. INACTIVE·CLOSED 는 막는다 (결정 0016, #69)
 	public boolean canHostPrograms() {
-		return this != CLOSED;
+		return this == PREPARING || this == ACTIVE;
 	}
 }

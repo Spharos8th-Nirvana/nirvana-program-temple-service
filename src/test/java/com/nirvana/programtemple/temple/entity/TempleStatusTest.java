@@ -29,8 +29,8 @@ class TempleStatusTest {
 	}
 
 	@ParameterizedTest
-	@CsvSource({"PREPARING, true", "ACTIVE, true", "INACTIVE, true", "CLOSED, false"})
-	void canHostPrograms_onlyBlocksClosed(TempleStatus status, boolean expected) {
+	@CsvSource({"PREPARING, true", "ACTIVE, true", "INACTIVE, false", "CLOSED, false"})
+	void canHostPrograms_allowsOnlyPreparingAndActive(TempleStatus status, boolean expected) {
 		assertThat(status.canHostPrograms()).isEqualTo(expected);
 	}
 
