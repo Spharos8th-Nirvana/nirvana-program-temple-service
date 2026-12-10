@@ -109,7 +109,7 @@ class ProgramImageCommandServiceTest {
 	}
 
 	private static Program program() {
-		return new CreateProgramRequest(UUID.randomUUID(), "템플스테이", ProgramCategory.DAY, null, 30000, 20000, null,
+		return new CreateProgramRequest(UUID.randomUUID(), "템플스테이", ProgramCategory.TEMPLE_STAY, null, 30000, 20000, null,
 			null, null, null, null, null, "이용규칙", null, null, null).toEntity(OPERATOR_UUID.toString());
 	}
 

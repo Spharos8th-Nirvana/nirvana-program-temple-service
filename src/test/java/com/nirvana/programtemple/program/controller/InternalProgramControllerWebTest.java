@@ -56,7 +56,7 @@ class InternalProgramControllerWebTest {
 	void getProgram_withoutHeaders_returns200() throws Exception {
 		UUID programUuid = UUID.randomUUID();
 		given(internalService.getProgram(programUuid)).willReturn(new InternalProgramResponse(
-			programUuid.toString(), UUID.randomUUID().toString(), "템플스테이", ProgramCategory.OVERNIGHT, 50000,
+			programUuid.toString(), UUID.randomUUID().toString(), "템플스테이", ProgramCategory.TEMPLE_STAY, 50000,
 			30000, 1, ProgramStatus.ACTIVE, false, LocalDate.of(2026, 12, 1), null));
 
 		mockMvc.perform(get("/internal/v1/programs/{uuid}", programUuid))

@@ -13,6 +13,7 @@ public final class OutboxTopics {
 	private static final Map<String, String> TOPICS = Map.ofEntries(
 		// 회차 (22~24번) 예약이 재고 사본에 쓴다
 		Map.entry("ScheduleCreated", SCHEDULE_TOPIC),
+		Map.entry("ScheduleUpdated", SCHEDULE_TOPIC),
 		Map.entry("ScheduleCapacityChanged", SCHEDULE_TOPIC),
 		Map.entry("ScheduleSaleStatusChanged", SCHEDULE_TOPIC),
 		// [임의] 화면용 이벤트(#55)는 통합본에 토픽이 없어 이벤트 이름으로 정한다
@@ -26,6 +27,8 @@ public final class OutboxTopics {
 		Map.entry("BusinessRejected", "nirvana.temple.business-review-decided"),
 		// [임의] 27번 환불 규정 변경은 통합본에 토픽이 아직 없다
 		Map.entry("CancellationPolicyActivated", "nirvana.temple.cancellation-policy-activated"),
+		// [임의] 스탬프 도안 활성화는 통합본에 없다. passport 가 도안 사본을 만든다 (#27)
+		Map.entry("StampTemplateActivated", "nirvana.temple.stamp-template-activated"),
 		Map.entry("MediaAttached", MEDIA_TOPIC),
 		Map.entry("MediaDetached", MEDIA_TOPIC));
 

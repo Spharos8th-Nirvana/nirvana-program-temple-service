@@ -10,10 +10,12 @@ import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
+import com.nirvana.programtemple.temple.dto.request.AdminChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
 import com.nirvana.programtemple.temple.dto.request.UpdateTempleRequest;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
+import com.nirvana.programtemple.temple.entity.StatusChangerType;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.entity.TempleStatusHistory;
@@ -94,7 +96,32 @@ public class TempleCommandService {
 		templeRepository.flush();
 		// 통합본 7·19번: 상태가 바뀌면 현재 상태 전체(7번)와 변경 알림(19번)을 같은 sourceVersion 으로 저장한다
 		eventRecorder.recordUpserted(temple);
-		eventRecorder.recordStatusChanged(temple, previousStatus, request.reason());
+		eventRecorder.recordStatusChanged(temple, previousStatus, StatusChangerType.OWNER, request.reason());
+		eventPublisher.publishEvent(TempleChanged.from(temple));
+		return toDetail(temple);
+	}
+
+	// 플랫폼 관리자가 사찰을 일시 중지(INACTIVE)한다. 어떤 경우에 바꿀지는 운영 정책(사람)이 정한다 (MEM-22)
+	// 진행 중 예약·판매 중 프로그램은 확인하지 않고 기존 예약도 취소하지 않는다
+	// [권한] 요청자가 ADMIN 계정 유형인지는 컨트롤러에서 확인한다. SUPER_ADMIN 세부 역할은 확인하지 않는다
+	@TempleTransactional
+	public TempleDetailResponse changeTempleStatusByAdmin(UUID templeUuid, AdminChangeTempleStatusRequest request,
+		UUID adminUuid) {
+		if (request.status() != TempleStatus.INACTIVE) {
+			throw new BusinessException(TempleErrorCode.ADMIN_STATUS_NOT_ALLOWED);
+		}
+		Temple temple = templeReader.getTemple(templeUuid);
+		TempleStatus previousStatus = temple.getStatus();
+		if (previousStatus == request.status()) {
+			return toDetail(temple);
+		}
+		temple.changeStatus(request.status(), adminUuid.toString());
+
+		statusHistoryRepository.save(
+			TempleStatusHistory.byAdmin(temple.getId(), previousStatus, request.status(), adminUuid.toString()));
+		templeRepository.flush();
+		eventRecorder.recordUpserted(temple);
+		eventRecorder.recordStatusChanged(temple, previousStatus, StatusChangerType.ADMIN, request.reason());
 		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return toDetail(temple);
 	}

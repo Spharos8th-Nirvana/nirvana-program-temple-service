@@ -12,10 +12,12 @@ class OutboxTopicsTest {
 	@ParameterizedTest
 	@CsvSource({
 		"ScheduleCreated, nirvana.program.schedule-lifecycle",
+		"ScheduleUpdated, nirvana.program.schedule-lifecycle",
 		"ScheduleCapacityChanged, nirvana.program.schedule-lifecycle",
 		"ScheduleSaleStatusChanged, nirvana.program.schedule-lifecycle",
 		"ProgramUpserted, nirvana.program.program-upserted",
 		"TempleUpserted, nirvana.temple.temple-upserted",
+		"StampTemplateActivated, nirvana.temple.stamp-template-activated",
 		"MediaAttached, nirvana.media.media-lifecycle",
 		"MediaDetached, nirvana.media.media-lifecycle"
 	})
