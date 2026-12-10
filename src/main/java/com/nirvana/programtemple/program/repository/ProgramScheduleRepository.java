@@ -17,6 +17,8 @@ import com.nirvana.programtemple.program.entity.ProgramScheduleStatus;
 // 삭제된 회차(deletedAt)는 엔티티의 @SQLRestriction 으로 모든 조회에서 빠진다
 public interface ProgramScheduleRepository extends JpaRepository<ProgramSchedule, Long> {
 
+	Optional<ProgramSchedule> findByUuid(String uuid);
+
 	Optional<ProgramSchedule> findByUuidAndProgram(String uuid, Program program);
 
 	boolean existsByProgram(Program program);
