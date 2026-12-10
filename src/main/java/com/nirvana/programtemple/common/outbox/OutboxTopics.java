@@ -13,6 +13,7 @@ public final class OutboxTopics {
 	private static final Map<String, String> TOPICS = Map.ofEntries(
 		// 회차 (22~24번) 예약이 재고 사본에 쓴다
 		Map.entry("ScheduleCreated", SCHEDULE_TOPIC),
+		Map.entry("ScheduleUpdated", SCHEDULE_TOPIC),
 		Map.entry("ScheduleCapacityChanged", SCHEDULE_TOPIC),
 		Map.entry("ScheduleSaleStatusChanged", SCHEDULE_TOPIC),
 		// [임의] 화면용 이벤트(#55)는 통합본에 토픽이 없어 이벤트 이름으로 정한다

@@ -104,6 +104,20 @@ public class ProgramEventRecorder {
 			"saleVersion", schedule.getSaleVersion()));
 	}
 
+	// 회차 날짜 변경. 예약이 없는 회차만 날짜를 바꿀 수 있어서 예약은 재고의 날짜를 이 값으로 고친다 (12/9 합의)
+	// 정원도 같이 담으므로 같은 수정에서는 ScheduleCapacityChanged 를 따로 보내지 않는다
+	public void recordScheduleUpdated(ProgramSchedule schedule, ScheduleSale sale) {
+		record(SCHEDULE, schedule.getUuid(), "ScheduleUpdated", fields(
+			"scheduleUuid", schedule.getUuid(),
+			"programUuid", schedule.getProgram().getUuid(),
+			"templeUuid", schedule.getProgram().getTempleUuid(),
+			"startDate", schedule.getSlot().getOperationStartDate(),
+			"endDate", schedule.getSlot().getOperationEndDate(),
+			"capacity", schedule.getMaxCapacity(),
+			"bookable", sale.bookable(),
+			"saleVersion", schedule.getSaleVersion()));
+	}
+
 	// 정원 변경 (PRG-X-005). 증감량이 아니라 새 정원 절대값
 	public void recordScheduleCapacityChanged(ProgramSchedule schedule) {
 		record(SCHEDULE, schedule.getUuid(), "ScheduleCapacityChanged", fields(
