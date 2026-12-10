@@ -24,7 +24,8 @@ import com.nirvana.programtemple.program.repository.TempleGateRepository;
 import lombok.RequiredArgsConstructor;
 
 // 프로그램·회차 이벤트를 nirvana_program.outboxEvents 에 저장한다. 업무 변경과 같은 트랜잭션에서 불러야 한다
-// 토픽 nirvana.program.program / nirvana.program.schedule, 파티션 키 aggregateUuid (DESIGN.md)
+// 토픽은 OutboxTopics 가 이벤트 이름으로 정한다 (예: ProgramUpserted → nirvana.program.program-upserted,
+// ScheduleCreated·ScheduleCapacityChanged·ScheduleSaleStatusChanged → nirvana.program.schedule-lifecycle). 파티션 키 aggregateUuid
 // 예약용(#23): ScheduleCreated·ScheduleCapacityChanged·ScheduleSaleStatusChanged (PRG-X-004~006, BK-48)
 // 화면 조회 모델용(#55): ProgramUpserted·ProgramStatusChanged·ScheduleUpserted. [임의] payload 는 카탈로그 테이블 칸 기준
 @Component
