@@ -23,7 +23,7 @@ public record OperatorReviewIntakeRequest(
 	@NotBlank @Size(max = BUSINESS_NAME_MAX) String businessName,
 	@NotBlank @Size(max = REPRESENTATIVE_NAME_MAX) String representativeName,
 	@NotNull @PastOrPresent(message = "개업일은 오늘 이전이어야 합니다.") LocalDate openingDate,
-	// [미구현] Media 에서 증빙 업로드 완료와 신청자 연결을 확인하지 않는다. 지금은 UUID 만 저장한다
+	// 접수 전에 Media 에서 업로드 완료·신청자 소유·미연결을 확인한다 (#107)
 	UUID certificateMediaUuid
 ) {
 

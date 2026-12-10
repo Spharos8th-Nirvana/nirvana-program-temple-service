@@ -6,8 +6,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +23,8 @@ import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.ErrorCode;
 import com.nirvana.programtemple.temple.dto.request.RejectBusinessApprovalRequest;
 import com.nirvana.programtemple.temple.dto.request.OperatorReviewIntakeRequest;
+import com.nirvana.programtemple.temple.client.MediaAttachability;
+import com.nirvana.programtemple.temple.client.MediaClient;
 import com.nirvana.programtemple.temple.dto.response.BusinessApprovalResponse;
 import com.nirvana.programtemple.temple.dto.response.OperatorReviewIntakeResponse;
 import com.nirvana.programtemple.temple.entity.ApprovalStatus;
@@ -45,6 +49,9 @@ class BusinessApprovalCommandServiceTest {
 	@Mock
 	private BusinessReviewEventRecorder reviewEventRecorder;
 
+	@Mock
+	private MediaClient mediaClient;
+
 	@InjectMocks
 	private BusinessApprovalCommandService commandService;
 
@@ -57,6 +64,51 @@ class BusinessApprovalCommandServiceTest {
 
 		assertThat(response.approvalRequestUuid()).isNotNull();
 		verify(approvalRequestRepository).save(any(BusinessApprovalRequest.class));
+	}
+
+	@Test
+	void receive_withCertificate_checksMediaWithOperatorAsOwner() {
+		UUID mediaUuid = UUID.randomUUID();
+		given(mediaClient.checkAttachable(OPERATOR_UUID, List.of(mediaUuid)))
+			.willReturn(new MediaAttachability(true, List.of(new MediaAttachability.Item(mediaUuid, true, null))));
+		given(approvalRequestRepository.save(any(BusinessApprovalRequest.class)))
+			.willAnswer(invocation -> invocation.getArgument(0));
+
+		commandService.receive(intakeRequestWithCertificate(mediaUuid));
+
+		verify(approvalRequestRepository).save(any(BusinessApprovalRequest.class));
+	}
+
+	@Test
+	void receive_withUnattachableCertificate_isRejected() {
+		UUID mediaUuid = UUID.randomUUID();
+		given(mediaClient.checkAttachable(OPERATOR_UUID, List.of(mediaUuid))).willReturn(new MediaAttachability(
+			false, List.of(new MediaAttachability.Item(mediaUuid, false, "MEDIA_NOT_OWNED"))));
+
+		assertErrorCode(() -> commandService.receive(intakeRequestWithCertificate(mediaUuid)),
+			TempleErrorCode.CERTIFICATE_MEDIA_NOT_ATTACHABLE);
+		verify(approvalRequestRepository, never()).save(any());
+	}
+
+	@Test
+	void receive_whenMediaIsDown_isRejectedWithoutSaving() {
+		UUID mediaUuid = UUID.randomUUID();
+		given(mediaClient.checkAttachable(any(), any()))
+			.willThrow(new BusinessException(TempleErrorCode.MEDIA_SERVICE_UNAVAILABLE));
+
+		assertErrorCode(() -> commandService.receive(intakeRequestWithCertificate(mediaUuid)),
+			TempleErrorCode.MEDIA_SERVICE_UNAVAILABLE);
+		verify(approvalRequestRepository, never()).save(any());
+	}
+
+	@Test
+	void receive_withoutCertificate_doesNotCallMedia() {
+		given(approvalRequestRepository.save(any(BusinessApprovalRequest.class)))
+			.willAnswer(invocation -> invocation.getArgument(0));
+
+		commandService.receive(intakeRequest("테스트 사찰"));
+
+		verifyNoInteractions(mediaClient);
 	}
 
 	@Test
@@ -125,6 +177,11 @@ class BusinessApprovalCommandServiceTest {
 		assertThat(response.rejectReason()).isEqualTo("증빙 불일치");
 		verify(reviewEventRecorder).recordRejected(pending);
 		verify(reviewEventRecorder, never()).recordApproved(any());
+	}
+
+	private static OperatorReviewIntakeRequest intakeRequestWithCertificate(UUID mediaUuid) {
+		return new OperatorReviewIntakeRequest(OPERATOR_UUID, RegistrationType.BUSINESS, "1234567890", "테스트 사찰",
+			"홍길동", LocalDate.of(2020, 1, 1), mediaUuid);
 	}
 
 	private static OperatorReviewIntakeRequest intakeRequest(String businessName) {
