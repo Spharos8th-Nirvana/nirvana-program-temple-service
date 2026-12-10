@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nirvana.programtemple.common.outbox.OutboxMessageFactory;
+import com.nirvana.programtemple.temple.entity.StatusChangerType;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleOutboxEvent;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
@@ -61,7 +62,7 @@ class TempleEventRecorderTest {
 	void recordStatusChanged_followsIntegratedFields() throws Exception {
 		Temple temple = temple(TempleStatus.ACTIVE, 5);
 
-		recorder.recordStatusChanged(temple, TempleStatus.PREPARING, "운영 시작");
+		recorder.recordStatusChanged(temple, TempleStatus.PREPARING, StatusChangerType.OWNER, "운영 시작");
 
 		JsonNode payload = savedPayloads(1).get(0);
 		assertThat(payload.get("beforeStatus").asText()).isEqualTo("PREPARING");
@@ -73,8 +74,18 @@ class TempleEventRecorderTest {
 	}
 
 	@Test
+	void recordStatusChanged_byAdmin_writesAdminChangedByType() throws Exception {
+		recorder.recordStatusChanged(temple(TempleStatus.INACTIVE, 6), TempleStatus.ACTIVE, StatusChangerType.ADMIN,
+			"운영 정책 위반");
+
+		JsonNode payload = savedPayloads(1).get(0);
+		assertThat(payload.get("changedByType").asText()).isEqualTo("ADMIN");
+		assertThat(payload.get("reason").asText()).isEqualTo("운영 정책 위반");
+	}
+
+	@Test
 	void recordStatusChanged_withoutReason_keepsReasonNull() throws Exception {
-		recorder.recordStatusChanged(temple(TempleStatus.ACTIVE, 5), TempleStatus.PREPARING, null);
+		recorder.recordStatusChanged(temple(TempleStatus.ACTIVE, 5), TempleStatus.PREPARING, StatusChangerType.OWNER, null);
 
 		assertThat(savedPayloads(1).get(0).get("reason").isNull()).isTrue();
 	}
@@ -85,7 +96,7 @@ class TempleEventRecorderTest {
 		Temple temple = temple(TempleStatus.ACTIVE, 9);
 
 		recorder.recordUpserted(temple);
-		recorder.recordStatusChanged(temple, TempleStatus.PREPARING, null);
+		recorder.recordStatusChanged(temple, TempleStatus.PREPARING, StatusChangerType.OWNER, null);
 
 		List<JsonNode> payloads = savedPayloads(2);
 		assertThat(payloads.get(0).get("sourceVersion").asLong())
