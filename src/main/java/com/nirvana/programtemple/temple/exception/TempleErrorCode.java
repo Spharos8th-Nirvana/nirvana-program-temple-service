@@ -24,6 +24,7 @@ public enum TempleErrorCode implements ErrorCode {
 	// 사업자 승인 신청
 	APPROVAL_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "사업자 승인 신청을 찾을 수 없습니다."),
 	APPROVAL_REQUEST_ALREADY_PENDING(HttpStatus.CONFLICT, "이미 심사 중인 신청이 있습니다."),
+	APPROVAL_REQUEST_CONTENT_CONFLICT(HttpStatus.CONFLICT, "이미 접수된 신청과 내용이 다릅니다."),
 	APPROVAL_REQUEST_ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 처리된 신청입니다."),
 	OPERATOR_ALREADY_APPROVED(HttpStatus.CONFLICT, "이미 사업자 승인을 받은 계정입니다."),
 	BUSINESS_ALREADY_APPROVED(HttpStatus.CONFLICT, "이미 승인된 사업자 정보입니다."),
