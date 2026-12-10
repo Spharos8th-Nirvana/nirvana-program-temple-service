@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 public class TempleEventRecorder {
 
 	static final String AGGREGATE_TYPE = "TEMPLE";
+	private static final String CHANGED_BY_OWNER = "OWNER";
 
 	private final OutboxMessageFactory messageFactory;
 	private final TempleOutboxEventRepository outboxRepository;
@@ -50,13 +51,16 @@ public class TempleEventRecorder {
 			"sourceVersion", sourceVersion(temple)));
 	}
 
-	// 상태 변경 (TEM-S-007, #55). [임의] payload
-	public void recordStatusChanged(Temple temple, TempleStatus previousStatus) {
+	// 상태 변경 (통합본 19번, TEM-S-007). 같은 트랜잭션에서 recordUpserted(7번)도 함께 저장해야 sourceVersion 이 같다
+	// [미구현] 관리자 상태 변경 API 가 없어 changedByType 은 OWNER 뿐이다. 생기면 호출하는 쪽이 ADMIN 을 넘긴다
+	public void recordStatusChanged(Temple temple, TempleStatus beforeStatus, String reason) {
 		record(temple, "TempleStatusChanged", fields(
 			"templeUuid", temple.getUuid(),
-			"previousStatus", previousStatus.name(),
+			"beforeStatus", beforeStatus.name(),
 			"status", temple.getStatus().name(),
 			"statusChanging", Boolean.TRUE.equals(temple.getStatusChanging()),
+			"changedByType", CHANGED_BY_OWNER,
+			"reason", reason,
 			"sourceVersion", sourceVersion(temple)));
 	}
 
