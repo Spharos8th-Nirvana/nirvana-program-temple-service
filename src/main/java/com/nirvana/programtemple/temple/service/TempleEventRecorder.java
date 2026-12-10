@@ -15,7 +15,8 @@ import com.nirvana.programtemple.temple.repository.TempleOutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 
 // 사찰 이벤트를 nirvana_temple.outboxEvents 에 저장한다. 사찰 변경과 같은 트랜잭션에서 불러야 한다
-// 토픽 nirvana.temple.temple, 파티션 키 templeUuid (DESIGN.md). sourceVersion 은 temples.version
+// 토픽은 OutboxTopics 가 이벤트 이름으로 정한다: TempleUpserted → nirvana.temple.temple-upserted,
+// TempleStatusChanged → nirvana.temple.temple-status-changed. 파티션 키 templeUuid. sourceVersion 은 temples.version
 // 변경이 DB 에 반영된 뒤(flush 후) 불러야 sourceVersion 이 맞다
 @Component
 @RequiredArgsConstructor
