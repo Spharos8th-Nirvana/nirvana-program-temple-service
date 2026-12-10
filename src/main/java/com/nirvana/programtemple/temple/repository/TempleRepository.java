@@ -1,11 +1,15 @@
 package com.nirvana.programtemple.temple.repository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
+
+import jakarta.persistence.LockModeType;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,13 +21,33 @@ public interface TempleRepository extends JpaRepository<Temple, Long> {
 
 	Optional<Temple> findByUuid(String uuid);
 
+	// 사찰 등록자(OWNER) 기준 내 사찰. 1인 1사찰이라 하나만 있다 (TEM-R-002)
+	Optional<Temple> findFirstByCreatedByOrderByIdAsc(String createdBy);
+
+	// keywordPattern 은 SearchKeywords.containsPattern 값 ('%봉은%'). null 이면 조건 없음
 	@Query("""
 		SELECT t FROM Temple t
 		WHERE (:region IS NULL OR t.region = :region)
+		  AND (:keywordPattern IS NULL OR t.name LIKE :keywordPattern ESCAPE '!')
 		  AND t.status IN :statuses
 		""")
-	Page<Temple> searchTemples(@Param("region") String region,
+	Page<Temple> searchTemples(@Param("region") String region, @Param("keywordPattern") String keywordPattern,
 		@Param("statuses") Collection<TempleStatus> statuses, Pageable pageable);
+
+	List<Temple> findAllByUuidIn(Collection<String> uuids);
+
+	// 프로그램 검색용: 사찰명·지역 조건에 맞는 사찰 UUID (상태 무관. 판매 여부는 프로그램 쪽 조건으로 거른다)
+	@Query("""
+		SELECT t.uuid FROM Temple t
+		WHERE (:region IS NULL OR t.region = :region)
+		  AND (:keywordPattern IS NULL OR t.name LIKE :keywordPattern ESCAPE '!')
+		""")
+	List<String> findUuidsByRegionAndName(@Param("region") String region,
+		@Param("keywordPattern") String keywordPattern);
+
+	// 프로그램 노출용: 이 상태인 사찰 UUID (#21)
+	@Query("SELECT t.uuid FROM Temple t WHERE t.status = :status")
+	List<String> findUuidsByStatus(@Param("status") TempleStatus status);
 
 	// 유니크 키는 삭제된 행까지 막는다. 삭제 행을 거르는 엔티티 조건을 피하려고 네이티브로 센다
 	@Query(value = """
@@ -31,4 +55,9 @@ public interface TempleRepository extends JpaRepository<Temple, Long> {
 		WHERE businessVerificationUuid = :uuid OR businessApprovalRequestUuid = :uuid
 		""", nativeQuery = true)
 	long countByBusinessSourceUuid(@Param("uuid") String uuid);
+
+	// 사찰 행은 안 바뀌어도 version 을 올려야 할 때(이미지 교체, #25). 쓰기 잠금도 함께 잡는다
+	@Lock(LockModeType.PESSIMISTIC_FORCE_INCREMENT)
+	@Query("SELECT t FROM Temple t WHERE t.uuid = :uuid")
+	Optional<Temple> findByUuidForVersionIncrement(@Param("uuid") String uuid);
 }

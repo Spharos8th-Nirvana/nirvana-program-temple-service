@@ -1,15 +1,16 @@
 package com.nirvana.programtemple.temple.service;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
-import com.nirvana.programtemple.temple.client.OperatorAccountClient;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
 import com.nirvana.programtemple.temple.dto.request.RejectBusinessApprovalRequest;
-import com.nirvana.programtemple.temple.dto.request.SubmitBusinessApprovalRequest;
+import com.nirvana.programtemple.temple.dto.request.OperatorReviewIntakeRequest;
 import com.nirvana.programtemple.temple.dto.response.BusinessApprovalResponse;
+import com.nirvana.programtemple.temple.dto.response.OperatorReviewIntakeResponse;
 import com.nirvana.programtemple.temple.entity.ApprovalStatus;
 import com.nirvana.programtemple.temple.entity.BusinessApprovalRequest;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
@@ -24,13 +25,20 @@ public class BusinessApprovalCommandService {
 
 	private final BusinessApprovalRequestRepository approvalRequestRepository;
 	private final BusinessApprovalReader approvalReader;
-	private final OperatorAccountClient operatorAccountClient;
+	private final BusinessReviewEventRecorder reviewEventRecorder;
 
+	// Auth 의 운영자 가입 신청을 심사 대상으로 접수한다 (#70)
+	// 같은 운영자·같은 내용으로 다시 오면 처음 접수한 신청을 그대로 돌려준다 (Auth 재시도 대비)
 	@TempleTransactional
-	public BusinessApprovalResponse submit(SubmitBusinessApprovalRequest request, UUID operatorUuid) {
-		String operator = operatorUuid.toString();
-		validateSubmittable(request, operator);
-		return BusinessApprovalResponse.from(approvalRequestRepository.save(request.toEntity(operator)));
+	public OperatorReviewIntakeResponse receive(OperatorReviewIntakeRequest request) {
+		BusinessApprovalRequest candidate = request.toEntity();
+		Optional<BusinessApprovalRequest> pending = approvalRequestRepository
+			.findFirstByOperatorUuidAndStatusOrderByIdDesc(candidate.getOperatorUuid(), ApprovalStatus.PENDING);
+		if (pending.isPresent()) {
+			return receivePending(pending.get(), candidate);
+		}
+		validateReceivable(request, candidate.getOperatorUuid());
+		return OperatorReviewIntakeResponse.from(approvalRequestRepository.save(candidate));
 	}
 
 	// [권한] 요청자가 플랫폼 관리자(SUPER_ADMIN)인지 아직 확인하지 않는다
@@ -39,7 +47,8 @@ public class BusinessApprovalCommandService {
 		BusinessApprovalRequest approvalRequest = approvalReader.getForReview(approvalRequestUuid);
 		approvalRequest.approve(adminUuid.toString());
 		approvalRequestRepository.flush();
-		operatorAccountClient.activateApprovedOperator(UUID.fromString(approvalRequest.getOperatorUuid()));
+		// 운영자 계정 활성화는 BusinessApproved 이벤트를 받은 Auth 가 처리한다
+		reviewEventRecorder.recordApproved(approvalRequest);
 		return BusinessApprovalResponse.from(approvalRequest);
 	}
 
@@ -50,14 +59,20 @@ public class BusinessApprovalCommandService {
 		BusinessApprovalRequest approvalRequest = approvalReader.getForReview(approvalRequestUuid);
 		approvalRequest.reject(adminUuid.toString(), request.rejectReason());
 		approvalRequestRepository.flush();
+		reviewEventRecorder.recordRejected(approvalRequest);
 		return BusinessApprovalResponse.from(approvalRequest);
 	}
 
-	// 반려된 운영자는 다시 신청할 수 있다
-	private void validateSubmittable(SubmitBusinessApprovalRequest request, String operatorUuid) {
-		if (approvalRequestRepository.existsByOperatorUuidAndStatus(operatorUuid, ApprovalStatus.PENDING)) {
-			throw new BusinessException(TempleErrorCode.APPROVAL_REQUEST_ALREADY_PENDING);
+	private OperatorReviewIntakeResponse receivePending(BusinessApprovalRequest pending,
+		BusinessApprovalRequest candidate) {
+		if (!pending.hasSameApplicationAs(candidate)) {
+			throw new BusinessException(TempleErrorCode.APPROVAL_REQUEST_CONTENT_CONFLICT);
 		}
+		return OperatorReviewIntakeResponse.from(pending);
+	}
+
+	// 반려된 운영자는 다시 신청할 수 있다
+	private void validateReceivable(OperatorReviewIntakeRequest request, String operatorUuid) {
 		// [임의] 이미 승인된 운영자는 다시 신청하지 않는다 (사업자 정보 변경은 이번 범위 밖, TD-07 A)
 		if (approvalRequestRepository.existsByOperatorUuidAndStatus(operatorUuid, ApprovalStatus.APPROVED)) {
 			throw new BusinessException(TempleErrorCode.OPERATOR_ALREADY_APPROVED);

@@ -10,7 +10,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.programtemple.common.auth.CurrentOperator;
+import com.nirvana.internalauth.AccountType;
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+import com.nirvana.internalauth.RequireAccountType;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.common.response.PageResponse;
@@ -24,7 +27,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 // 플랫폼 관리자: 사업자 승인 신청 심사 (TD-02 B)
-// [권한] 관리자 UUID 도 X-User-Id 헤더(@CurrentOperator)로 받는다. 관리자 계정인지는 아직 확인하지 않는다
+@RequireAccountType(AccountType.ADMIN)
 @RestController
 @RequestMapping("/api/v1/admin/temples/approval-requests")
 @RequiredArgsConstructor
@@ -47,16 +50,16 @@ public class AdminBusinessApprovalController {
 
 	@PostMapping("/{approvalRequestUuid}/approve")
 	public ApiResponse<BusinessApprovalResponse> approve(
-		@CurrentOperator UUID adminUuid,
+		@LoginAccount CurrentAccount admin,
 		@PathVariable UUID approvalRequestUuid) {
-		return ApiResponse.success(commandService.approve(approvalRequestUuid, adminUuid));
+		return ApiResponse.success(commandService.approve(approvalRequestUuid, admin.accountId()));
 	}
 
 	@PostMapping("/{approvalRequestUuid}/reject")
 	public ApiResponse<BusinessApprovalResponse> reject(
-		@CurrentOperator UUID adminUuid,
+		@LoginAccount CurrentAccount admin,
 		@PathVariable UUID approvalRequestUuid,
 		@Valid @RequestBody RejectBusinessApprovalRequest request) {
-		return ApiResponse.success(commandService.reject(approvalRequestUuid, request, adminUuid));
+		return ApiResponse.success(commandService.reject(approvalRequestUuid, request, admin.accountId()));
 	}
 }

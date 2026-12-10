@@ -13,18 +13,24 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.nirvana.programtemple.common.auth.CurrentOperator;
+import com.nirvana.internalauth.AccountType;
+import com.nirvana.internalauth.CurrentAccount;
+import com.nirvana.internalauth.LoginAccount;
+import com.nirvana.internalauth.RequireAccountType;
 import com.nirvana.programtemple.common.response.ApiResponse;
 import com.nirvana.programtemple.program.dto.request.ChangeProgramScheduleStatusRequest;
 import com.nirvana.programtemple.program.dto.request.CreateProgramScheduleRequest;
+import com.nirvana.programtemple.program.dto.request.CreateRecurringSchedulesRequest;
 import com.nirvana.programtemple.program.dto.request.UpdateProgramScheduleRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramScheduleResponse;
+import com.nirvana.programtemple.program.dto.response.RecurringSchedulesResponse;
 import com.nirvana.programtemple.program.service.ProgramScheduleCommandService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 // 사찰 운영자: 회차 등록·수정·상태 변경·삭제
+@RequireAccountType(AccountType.OPERATOR)
 @RestController
 @RequestMapping("/api/v1/programs/{programUuid}/schedules")
 @RequiredArgsConstructor
@@ -35,38 +41,49 @@ public class OperatorProgramScheduleController {
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public ApiResponse<ProgramScheduleResponse> createSchedule(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid,
 		@Valid @RequestBody CreateProgramScheduleRequest request) {
-		return ApiResponse.success(scheduleCommandService.createSchedule(programUuid, request, operatorUuid));
+		return ApiResponse.success(scheduleCommandService.createSchedule(programUuid, request, operator.accountId()));
+	}
+
+	// 반복 등록: 첫 회차 기준으로 repeatUntil 까지 고른 요일마다 만든다 (와이어프레임 Op4)
+	@PostMapping("/recurring")
+	@ResponseStatus(HttpStatus.CREATED)
+	public ApiResponse<RecurringSchedulesResponse> createRecurringSchedules(
+		@LoginAccount CurrentAccount operator,
+		@PathVariable UUID programUuid,
+		@Valid @RequestBody CreateRecurringSchedulesRequest request) {
+		return ApiResponse.success(
+			scheduleCommandService.createRecurringSchedules(programUuid, request, operator.accountId()));
 	}
 
 	@PatchMapping("/{scheduleUuid}")
 	public ApiResponse<ProgramScheduleResponse> updateSchedule(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid,
 		@PathVariable UUID scheduleUuid,
 		@Valid @RequestBody UpdateProgramScheduleRequest request) {
 		return ApiResponse.success(
-			scheduleCommandService.updateSchedule(programUuid, scheduleUuid, request, operatorUuid));
+			scheduleCommandService.updateSchedule(programUuid, scheduleUuid, request, operator.accountId()));
 	}
 
 	@PatchMapping("/{scheduleUuid}/status")
 	public ApiResponse<ProgramScheduleResponse> changeScheduleStatus(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid,
 		@PathVariable UUID scheduleUuid,
 		@Valid @RequestBody ChangeProgramScheduleStatusRequest request) {
 		return ApiResponse.success(
-			scheduleCommandService.changeScheduleStatus(programUuid, scheduleUuid, request, operatorUuid));
+			scheduleCommandService.changeScheduleStatus(programUuid, scheduleUuid, request, operator.accountId()));
 	}
 
 	@DeleteMapping("/{scheduleUuid}")
 	public ResponseEntity<Void> deleteSchedule(
-		@CurrentOperator UUID operatorUuid,
+		@LoginAccount CurrentAccount operator,
 		@PathVariable UUID programUuid,
 		@PathVariable UUID scheduleUuid) {
-		scheduleCommandService.deleteSchedule(programUuid, scheduleUuid, operatorUuid);
+		scheduleCommandService.deleteSchedule(programUuid, scheduleUuid, operator.accountId());
 		return ResponseEntity.noContent().build();
 	}
 }

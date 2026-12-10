@@ -14,9 +14,22 @@ java {
 
 repositories {
     mavenCentral()
+    maven {
+        url = uri('https://maven.pkg.github.com/spharos8th-nirvana/nirvana-internal-auth-filter')
+        credentials {
+            username = providers.environmentVariable('NIRVANA_PACKAGES_USER')
+                    .orElse(providers.environmentVariable('GITHUB_ACTOR')).getOrNull()
+            password = providers.environmentVariable('NIRVANA_PACKAGES_TOKEN')
+                    .orElse(providers.environmentVariable('GITHUB_TOKEN')).getOrNull()
+        }
+        content {
+            includeModule('com.nirvana', 'nirvana-internal-auth-filter')
+        }
+    }
 }
 
 dependencies {
+    implementation 'com.nirvana:nirvana-internal-auth-filter:0.1.1'
     // BOM (Bill of Materials) - 의존성 버전 일괄 관리
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
     implementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.1.4')
@@ -31,6 +44,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'  // JPA로 MySQL 사용
     implementation 'org.springframework.boot:spring-boot-starter-validation'  // 요청 DTO 입력값 검증 (@Valid)
     runtimeOnly 'com.mysql:mysql-connector-j'  // MySQL 드라이버
+    implementation 'org.springframework.boot:spring-boot-starter-kafka'  // outbox 이벤트를 Kafka 로 발행 (KafkaTemplate)
     // =========================================================================
     // API 문서화 - OpenAPI / Swagger UI
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.0'  // OpenAPI 문서 생성 및 Swagger UI 제공
@@ -50,4 +64,9 @@ tasks.named('test') {
 
 bootJar {
     archiveFileName = 'app.jar'  // Docker가 실행할 파일 이름을 항상 같게 고정
+}
+
+// 테스트용 시크릿은 운영 환경변수와 분리합니다.
+tasks.named('test') {
+    systemProperty 'INTERNAL_TOKEN_SECRET', 'test-internal-token-secret-0123456789'
 }

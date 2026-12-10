@@ -2,6 +2,7 @@ package com.nirvana.programtemple.temple.entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
@@ -92,6 +93,17 @@ public class BusinessApprovalRequest {
 		this.certificateMediaUuid = certificateMediaUuid;
 		this.apiFailureType = MANUAL_ONLY;
 		this.status = ApprovalStatus.PENDING;
+	}
+
+	// Auth 가 같은 가입 신청을 다시 보냈는지 판단한다 (신청 내용이 모두 같으면 true)
+	public boolean hasSameApplicationAs(BusinessApprovalRequest other) {
+		return Objects.equals(operatorUuid, other.operatorUuid)
+			&& registrationType == other.registrationType
+			&& Objects.equals(registrationNumber, other.registrationNumber)
+			&& Objects.equals(businessName, other.businessName)
+			&& Objects.equals(representativeName, other.representativeName)
+			&& Objects.equals(openingDate, other.openingDate)
+			&& Objects.equals(certificateMediaUuid, other.certificateMediaUuid);
 	}
 
 	public void approve(String reviewerUuid) {

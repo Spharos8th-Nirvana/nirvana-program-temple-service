@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -29,11 +30,44 @@ class ProgramTest {
 	}
 
 	@Test
+	void changeStatus_recordsOpenedAtOnlyOnFirstActivation() {
+		Program program = program(START, null);
+		assertThat(program.getOpenedAt()).isNull();
+
+		program.changeStatus(ProgramStatus.ACTIVE, OPERATOR_UUID);
+		LocalDateTime firstOpenedAt = program.getOpenedAt();
+		program.changeStatus(ProgramStatus.SUSPENDED, OPERATOR_UUID);
+		program.changeStatus(ProgramStatus.ACTIVE, OPERATOR_UUID);
+
+		assertThat(firstOpenedAt).isNotNull();
+		assertThat(program.getOpenedAt()).isEqualTo(firstOpenedAt);
+	}
+
+	@Test
 	void newProgram_rejectsEndDateBeforeStartDate() {
 		assertThatThrownBy(() -> program(START, START.minusDays(1)))
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException)e).getErrorCode())
 			.isEqualTo(ProgramErrorCode.INVALID_PROGRAM_PERIOD);
+	}
+
+	@Test
+	void suspendByAdmin_recordsReasonAndResumeClearsIt() {
+		Program program = program(START, null);
+		String adminUuid = UUID.randomUUID().toString();
+
+		program.suspendByAdmin("허위 정보 신고 확인", adminUuid);
+
+		assertThat(program.getAdminSuspended()).isTrue();
+		assertThat(program.getAdminSuspendReason()).isEqualTo("허위 정보 신고 확인");
+		assertThat(program.getAdminSuspendedBy()).isEqualTo(adminUuid);
+		assertThat(program.getAdminSuspendedAt()).isNotNull();
+
+		program.resumeByAdmin();
+
+		assertThat(program.getAdminSuspended()).isFalse();
+		assertThat(program.getAdminSuspendReason()).isNull();
+		assertThat(program.getAdminSuspendedAt()).isNull();
 	}
 
 	@Test
@@ -51,19 +85,21 @@ class ProgramTest {
 	void updateInfo_keepsFieldsNotGiven() {
 		Program program = program(START, null);
 		ProgramInfoChange change = new ProgramInfoChange(null, null, null, 50000, null, null, null, null, null,
-			null, null, false, null);
+			null, null, false, null, "한 줄 소개", null, null);
 
 		program.updateInfo(change, OPERATOR_UUID);
 
 		assertThat(program.getAdultPrice()).isEqualTo(50000);
 		assertThat(program.getName()).isEqualTo("템플스테이");
+		assertThat(program.getSummary()).isEqualTo("한 줄 소개");
+		assertThat(program.getContactEmail()).isNull();
 	}
 
 	@Test
 	void updateInfo_clearEndDateMakesProgramPermanent() {
 		Program program = program(START, START.plusMonths(1));
 		ProgramInfoChange change = new ProgramInfoChange(null, null, null, null, null, null, null, null, null,
-			null, null, true, null);
+			null, null, true, null, null, null, null);
 
 		program.updateInfo(change, OPERATOR_UUID);
 

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -18,10 +19,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.ErrorCode;
-import com.nirvana.programtemple.temple.client.OperatorAccountClient;
 import com.nirvana.programtemple.temple.dto.request.RejectBusinessApprovalRequest;
-import com.nirvana.programtemple.temple.dto.request.SubmitBusinessApprovalRequest;
+import com.nirvana.programtemple.temple.dto.request.OperatorReviewIntakeRequest;
 import com.nirvana.programtemple.temple.dto.response.BusinessApprovalResponse;
+import com.nirvana.programtemple.temple.dto.response.OperatorReviewIntakeResponse;
 import com.nirvana.programtemple.temple.entity.ApprovalStatus;
 import com.nirvana.programtemple.temple.entity.BusinessApprovalRequest;
 import com.nirvana.programtemple.temple.entity.RegistrationType;
@@ -42,66 +43,79 @@ class BusinessApprovalCommandServiceTest {
 	private BusinessApprovalReader approvalReader;
 
 	@Mock
-	private OperatorAccountClient operatorAccountClient;
+	private BusinessReviewEventRecorder reviewEventRecorder;
 
 	@InjectMocks
 	private BusinessApprovalCommandService commandService;
 
 	@Test
-	void submit_savesPendingRequest() {
+	void receive_savesPendingRequest() {
 		given(approvalRequestRepository.save(any(BusinessApprovalRequest.class)))
 			.willAnswer(invocation -> invocation.getArgument(0));
 
-		BusinessApprovalResponse response = commandService.submit(submitRequest(), OPERATOR_UUID);
+		OperatorReviewIntakeResponse response = commandService.receive(intakeRequest("테스트 사찰"));
 
-		assertThat(response.status()).isEqualTo(ApprovalStatus.PENDING);
-		assertThat(response.operatorUuid()).isEqualTo(OPERATOR_UUID.toString());
+		assertThat(response.approvalRequestUuid()).isNotNull();
+		verify(approvalRequestRepository).save(any(BusinessApprovalRequest.class));
 	}
 
 	@Test
-	void submit_blockedWhilePending() {
-		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
-			ApprovalStatus.PENDING)).willReturn(true);
+	void receive_samePendingApplication_returnsExistingRequestWithoutSaving() {
+		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
+		given(approvalRequestRepository.findFirstByOperatorUuidAndStatusOrderByIdDesc(OPERATOR_UUID.toString(),
+			ApprovalStatus.PENDING)).willReturn(Optional.of(pending));
 
-		assertErrorCode(() -> commandService.submit(submitRequest(), OPERATOR_UUID),
-			TempleErrorCode.APPROVAL_REQUEST_ALREADY_PENDING);
+		OperatorReviewIntakeResponse response = commandService.receive(intakeRequest("테스트 사찰"));
+
+		assertThat(response.approvalRequestUuid()).hasToString(pending.getUuid());
 		verify(approvalRequestRepository, never()).save(any());
 	}
 
 	@Test
-	void submit_blockedWhenOperatorAlreadyApproved() {
-		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
-			ApprovalStatus.PENDING)).willReturn(false);
-		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
-			ApprovalStatus.APPROVED)).willReturn(true);
+	void receive_differentPendingApplication_isConflict() {
+		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
+		given(approvalRequestRepository.findFirstByOperatorUuidAndStatusOrderByIdDesc(OPERATOR_UUID.toString(),
+			ApprovalStatus.PENDING)).willReturn(Optional.of(pending));
 
-		assertErrorCode(() -> commandService.submit(submitRequest(), OPERATOR_UUID),
-			TempleErrorCode.OPERATOR_ALREADY_APPROVED);
+		assertErrorCode(() -> commandService.receive(intakeRequest("다른 상호")),
+			TempleErrorCode.APPROVAL_REQUEST_CONTENT_CONFLICT);
+		verify(approvalRequestRepository, never()).save(any());
 	}
 
 	@Test
-	void submit_blockedWhenNumberAlreadyApproved() {
+	void receive_blockedWhenOperatorAlreadyApproved() {
+		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
+			ApprovalStatus.APPROVED)).willReturn(true);
+
+		assertErrorCode(() -> commandService.receive(intakeRequest("테스트 사찰")),
+			TempleErrorCode.OPERATOR_ALREADY_APPROVED);
+		verify(approvalRequestRepository, never()).save(any());
+	}
+
+	@Test
+	void receive_blockedWhenNumberAlreadyApproved() {
 		given(approvalRequestRepository.existsByRegistrationTypeAndRegistrationNumberAndStatus(
 			RegistrationType.BUSINESS, "1234567890", ApprovalStatus.APPROVED)).willReturn(true);
 
-		assertErrorCode(() -> commandService.submit(submitRequest(), OPERATOR_UUID),
+		assertErrorCode(() -> commandService.receive(intakeRequest("테스트 사찰")),
 			TempleErrorCode.BUSINESS_ALREADY_APPROVED);
 	}
 
 	@Test
-	void approve_activatesOperatorAccount() {
-		BusinessApprovalRequest pending = submitRequest().toEntity(OPERATOR_UUID.toString());
+	void approve_savesApprovedEvent() {
+		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
 		given(approvalReader.getForReview(REQUEST_UUID)).willReturn(pending);
 
 		BusinessApprovalResponse response = commandService.approve(REQUEST_UUID, ADMIN_UUID);
 
 		assertThat(response.status()).isEqualTo(ApprovalStatus.APPROVED);
-		verify(operatorAccountClient).activateApprovedOperator(OPERATOR_UUID);
+		verify(reviewEventRecorder).recordApproved(pending);
+		verify(reviewEventRecorder, never()).recordRejected(any());
 	}
 
 	@Test
-	void reject_doesNotActivateOperatorAccount() {
-		BusinessApprovalRequest pending = submitRequest().toEntity(OPERATOR_UUID.toString());
+	void reject_savesRejectedEvent() {
+		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
 		given(approvalReader.getForReview(REQUEST_UUID)).willReturn(pending);
 
 		BusinessApprovalResponse response = commandService.reject(REQUEST_UUID,
@@ -109,12 +123,13 @@ class BusinessApprovalCommandServiceTest {
 
 		assertThat(response.status()).isEqualTo(ApprovalStatus.REJECTED);
 		assertThat(response.rejectReason()).isEqualTo("증빙 불일치");
-		verify(operatorAccountClient, never()).activateApprovedOperator(any());
+		verify(reviewEventRecorder).recordRejected(pending);
+		verify(reviewEventRecorder, never()).recordApproved(any());
 	}
 
-	private static SubmitBusinessApprovalRequest submitRequest() {
-		return new SubmitBusinessApprovalRequest(RegistrationType.BUSINESS, "1234567890", "테스트 사찰", "홍길동",
-			LocalDate.of(2020, 1, 1), null);
+	private static OperatorReviewIntakeRequest intakeRequest(String businessName) {
+		return new OperatorReviewIntakeRequest(OPERATOR_UUID, RegistrationType.BUSINESS, "1234567890", businessName,
+			"홍길동", LocalDate.of(2020, 1, 1), null);
 	}
 
 	private static void assertErrorCode(Runnable action, ErrorCode expected) {

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,8 +23,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
-import com.nirvana.programtemple.common.auth.CurrentOperatorArgumentResolver;
-import com.nirvana.programtemple.common.auth.GatewayHeaders;
+import com.nirvana.internalauth.AccountType;
+import com.nirvana.internalauth.InternalAuthFilter;
+import com.nirvana.programtemple.common.auth.InternalAuthTestSupport;
 import com.nirvana.programtemple.common.exception.GlobalExceptionHandler;
 import com.nirvana.programtemple.common.request.PageQuery;
 import com.nirvana.programtemple.common.response.PageResponse;
@@ -48,9 +50,12 @@ class TempleControllerWebTest {
 		LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
 		validator.afterPropertiesSet();
 		mockMvc = MockMvcBuilders
-			.standaloneSetup(new UserTempleController(queryService), new OperatorTempleController(commandService))
+			.standaloneSetup(new UserTempleController(queryService), new OperatorTempleController(commandService,
+				queryService))
 			.setControllerAdvice(new GlobalExceptionHandler())
-			.setCustomArgumentResolvers(new CurrentOperatorArgumentResolver())
+			.addFilters(InternalAuthTestSupport.filter(GlobalExceptionHandler.class))
+			.addInterceptors(InternalAuthTestSupport.accountTypeInterceptor())
+			.setCustomArgumentResolvers(InternalAuthTestSupport.loginAccountResolver())
 			.setValidator(validator)
 			.build();
 	}
@@ -68,12 +73,80 @@ class TempleControllerWebTest {
 		UUID operatorUuid = UUID.randomUUID();
 
 		mockMvc.perform(post(TEMPLES)
-				.header(GatewayHeaders.USER_ID, operatorUuid)
+				.with(InternalAuthTestSupport.loginAs(operatorUuid, AccountType.OPERATOR))
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(VALID_BODY))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.success").value(true));
 		verify(commandService).createTemple(any(), eq(operatorUuid));
+	}
+
+	@Test
+	void createTemple_withIdentityButNoInternalToken_returns401() throws Exception {
+		mockMvc.perform(post(TEMPLES)
+				.with(InternalAuthTestSupport.identityWithoutSecret(UUID.randomUUID(), AccountType.OPERATOR))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(VALID_BODY))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
+		verifyNoInteractions(commandService);
+	}
+
+	@Test
+	void createTemple_withWrongInternalToken_returns401() throws Exception {
+		mockMvc.perform(post(TEMPLES)
+				.header(InternalAuthFilter.INTERNAL_TOKEN, "gateway-secret-from-another-environment-00")
+				.header(InternalAuthFilter.USER_ID, UUID.randomUUID())
+				.header(InternalAuthFilter.ACCOUNT_TYPE, AccountType.OPERATOR.name())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(VALID_BODY))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
+		verifyNoInteractions(commandService);
+	}
+
+	@Test
+	void createTemple_withMalformedUserId_returns401() throws Exception {
+		mockMvc.perform(post(TEMPLES)
+				.header(InternalAuthFilter.INTERNAL_TOKEN, InternalAuthTestSupport.SECRET)
+				.header(InternalAuthFilter.USER_ID, "operator-1024")
+				.header(InternalAuthFilter.ACCOUNT_TYPE, AccountType.OPERATOR.name())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(VALID_BODY))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.error.code").value("INVALID_INTERNAL_TOKEN"));
+		verifyNoInteractions(commandService);
+	}
+
+	@Test
+	void createTemple_asUser_returns403() throws Exception {
+		mockMvc.perform(post(TEMPLES)
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.USER))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(VALID_BODY))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(commandService);
+	}
+
+	// 운영자 API 는 OPERATOR 만 허용한다. 관리자는 관리자 API 로 관리한다
+	@Test
+	void createTemple_asAdmin_returns403() throws Exception {
+		mockMvc.perform(post(TEMPLES)
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.ADMIN))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(VALID_BODY))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(commandService);
+	}
+
+	@Test
+	void listTemples_asLoggedInUser_returns200() throws Exception {
+		given(queryService.listPublicTemples(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+		mockMvc.perform(get(TEMPLES).with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.USER)))
+			.andExpect(status().isOk());
 	}
 
 	@Test
@@ -103,5 +176,25 @@ class TempleControllerWebTest {
 		mockMvc.perform(get(TEMPLES + "/not-a-uuid"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+	}
+
+	// /me 는 공개 상세 /{templeUuid} 가 아니라 운영자 내 사찰로 간다 (#42)
+	@Test
+	void getMyTemple_asOperator_usesOperatorLookup() throws Exception {
+		UUID operatorUuid = UUID.randomUUID();
+
+		mockMvc.perform(get(TEMPLES + "/me")
+				.with(InternalAuthTestSupport.loginAs(operatorUuid, AccountType.OPERATOR)))
+			.andExpect(status().isOk());
+		verify(queryService).getMyTemple(operatorUuid);
+	}
+
+	@Test
+	void getMyTemple_asUser_returns403() throws Exception {
+		mockMvc.perform(get(TEMPLES + "/me")
+				.with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.USER)))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+		verifyNoInteractions(queryService);
 	}
 }

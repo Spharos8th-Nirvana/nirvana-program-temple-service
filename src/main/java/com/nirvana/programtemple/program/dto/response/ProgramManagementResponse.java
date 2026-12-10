@@ -2,6 +2,7 @@ package com.nirvana.programtemple.program.dto.response;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.program.entity.Program;
@@ -16,6 +17,7 @@ public record ProgramManagementResponse(
 	String name,
 	ProgramCategory category,
 	String description,
+	String summary,
 	Integer adultPrice,
 	Integer youthPrice,
 	Integer nights,
@@ -25,21 +27,27 @@ public record ProgramManagementResponse(
 	LocalDate startDate,
 	LocalDate endDate,
 	String rules,
+	String preparation,
+	String contactEmail,
 	ProgramStatus status,
 	Boolean adminSuspended,
 	String adminSuspendReason,
 	Instant adminSuspendedAt,
 	Instant createdAt,
-	Instant updatedAt
+	Instant updatedAt,
+	List<ProgramTimetableResponse> timetables,
+	List<ProgramImageResponse> images
 ) {
 
-	public static ProgramManagementResponse from(Program program) {
+	public static ProgramManagementResponse from(Program program, List<ProgramTimetableResponse> timetables,
+		List<ProgramImageResponse> images) {
 		return new ProgramManagementResponse(
 			program.getUuid(),
 			program.getTempleUuid(),
 			program.getName(),
 			program.getCategory(),
 			program.getDescription(),
+			program.getSummary(),
 			program.getAdultPrice(),
 			program.getYouthPrice(),
 			program.getNights(),
@@ -49,11 +57,15 @@ public record ProgramManagementResponse(
 			program.getStartDate(),
 			program.getEndDate(),
 			program.getRules(),
+			program.getPreparation(),
+			program.getContactEmail(),
 			program.getStatus(),
 			program.getAdminSuspended(),
 			program.getAdminSuspendReason(),
 			UtcDateTimes.toInstant(program.getAdminSuspendedAt()),
 			UtcDateTimes.toInstant(program.getCreatedAt()),
-			UtcDateTimes.toInstant(program.getUpdatedAt()));
+			UtcDateTimes.toInstant(program.getUpdatedAt()),
+			timetables,
+			images);
 	}
 }

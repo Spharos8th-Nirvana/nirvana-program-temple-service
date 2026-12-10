@@ -33,13 +33,6 @@ public class TempleUsageValidator {
 		}
 	}
 
-	// 프로그램·예약이 남은 사찰은 삭제할 수 없다 (12/02 결정)
-	public void validateDeletable(UUID templeUuid) {
-		if (programClient.hasPrograms(templeUuid)) {
-			throw new BusinessException(TempleErrorCode.TEMPLE_HAS_PROGRAMS);
-		}
-		validateNoActiveBookings(templeUuid);
-	}
 
 	private void validateNoOnSalePrograms(UUID templeUuid) {
 		if (programClient.hasOnSalePrograms(templeUuid)) {

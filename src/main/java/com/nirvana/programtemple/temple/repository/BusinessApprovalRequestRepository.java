@@ -1,5 +1,6 @@
 package com.nirvana.programtemple.temple.repository;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -34,5 +35,18 @@ public interface BusinessApprovalRequestRepository extends JpaRepository<Busines
 	Optional<BusinessApprovalRequest> findFirstByOperatorUuidAndStatusOrderByIdDesc(String operatorUuid,
 		ApprovalStatus status);
 
-	Page<BusinessApprovalRequest> findByStatus(ApprovalStatus status, Pageable pageable);
+	// 관리자 목록 검색. 값이 null 이면 그 조건은 걸지 않는다
+	// keywordPattern 은 SearchKeywords.containsPattern 값 ('%123%')
+	@Query("""
+		SELECT r FROM BusinessApprovalRequest r
+		WHERE (:status IS NULL OR r.status = :status)
+		  AND (:createdFrom IS NULL OR r.createdAt >= :createdFrom)
+		  AND (:createdBefore IS NULL OR r.createdAt < :createdBefore)
+		  AND (:keywordPattern IS NULL
+		       OR r.registrationNumber LIKE :keywordPattern ESCAPE '!'
+		       OR r.businessName LIKE :keywordPattern ESCAPE '!')
+		""")
+	Page<BusinessApprovalRequest> search(@Param("status") ApprovalStatus status,
+		@Param("createdFrom") LocalDateTime createdFrom, @Param("createdBefore") LocalDateTime createdBefore,
+		@Param("keywordPattern") String keywordPattern, Pageable pageable);
 }

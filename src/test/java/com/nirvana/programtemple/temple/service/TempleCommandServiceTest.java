@@ -17,9 +17,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.exception.CommonErrorCode;
 import com.nirvana.programtemple.common.exception.ErrorCode;
 import com.nirvana.programtemple.temple.dto.request.ChangeTempleStatusRequest;
 import com.nirvana.programtemple.temple.dto.request.CreateTempleRequest;
@@ -30,6 +34,7 @@ import com.nirvana.programtemple.temple.entity.RegistrationType;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.entity.TempleStatusHistory;
+import com.nirvana.programtemple.temple.event.TempleChanged;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 import com.nirvana.programtemple.temple.repository.TempleStatusHistoryRepository;
@@ -58,6 +63,18 @@ class TempleCommandServiceTest {
 	@Mock
 	private BusinessApprovalReader approvalReader;
 
+	@Mock
+	private OperatorPermissionChecker permissionChecker;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
+
+	@Mock
+	private TempleEventRecorder eventRecorder;
+
+	@Mock
+	private TempleImageReader imageReader;
+
 	@InjectMocks
 	private TempleCommandService templeCommandService;
 
@@ -72,6 +89,8 @@ class TempleCommandServiceTest {
 		assertThat(response.status()).isEqualTo(TempleStatus.PREPARING);
 		assertThat(response.createdAt()).isNotNull();
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
+		// Member 가 OWNER 소속을 만들 TempleUpserted 를 같은 트랜잭션의 outbox 에 남긴다 (#37)
+		verify(eventRecorder).recordUpserted(any(Temple.class));
 	}
 
 	@Test
@@ -107,6 +126,9 @@ class TempleCommandServiceTest {
 		assertThat(response.address()).isEqualTo(temple.getAddress());
 		assertThat(response.maxConcurrentCapacity()).isEqualTo(30);
 		assertThat(temple.getUpdatedBy()).isEqualTo(OPERATOR_UUID.toString());
+		// 바뀐 한도를 프로그램 쪽 templeGates 사본이 받을 수 있게 알린다 (#22)
+		verify(eventPublisher).publishEvent(
+			new TempleChanged(temple.getUuid(), "새 이름", "PREPARING", false, 30, 0));
 	}
 
 	@Test
@@ -115,23 +137,41 @@ class TempleCommandServiceTest {
 		given(templeReader.getTemple(any())).willReturn(temple);
 
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.PREPARING), OPERATOR_UUID);
+			new ChangeTempleStatusRequest(TempleStatus.PREPARING, null), OPERATOR_UUID);
 		verify(statusHistoryRepository, never()).save(any());
+		verify(eventPublisher, never()).publishEvent(any(Object.class));
 
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.ACTIVE), OPERATOR_UUID);
+			new ChangeTempleStatusRequest(TempleStatus.ACTIVE, "사유"), OPERATOR_UUID);
 		assertThat(temple.getStatus()).isEqualTo(TempleStatus.ACTIVE);
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
+		verify(eventPublisher).publishEvent(any(TempleChanged.class));
+		verify(eventRecorder).recordUpserted(temple);
+		verify(eventRecorder).recordStatusChanged(temple, TempleStatus.PREPARING, "사유");
 	}
 
 	@Test
-	void deleteTemple_marksDeletedAt() {
-		Temple temple = existingTemple();
-		given(templeReader.getTemple(any())).willReturn(temple);
+	void updateTemple_rejectsOperatorOfAnotherTemple() {
+		UUID templeUuid = UUID.randomUUID();
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, templeUuid, OperatorAction.TEMPLE_UPDATE);
+		UpdateTempleRequest request = new UpdateTempleRequest("새 이름", null, null, null, null, null, null,
+			null, null, null, null);
 
-		templeCommandService.deleteTemple(UUID.randomUUID(), OPERATOR_UUID);
+		assertErrorCode(() -> templeCommandService.updateTemple(templeUuid, request, OPERATOR_UUID),
+			CommonErrorCode.FORBIDDEN);
+		verify(templeReader, never()).getTemple(any());
+	}
 
-		assertThat(temple.getDeletedAt()).isNotNull();
+	@Test
+	void changeTempleStatus_rejectsOperatorOfAnotherTemple() {
+		UUID templeUuid = UUID.randomUUID();
+		willThrow(new BusinessException(CommonErrorCode.FORBIDDEN))
+			.given(permissionChecker).check(OPERATOR_UUID, templeUuid, OperatorAction.TEMPLE_STATUS_UPDATE);
+
+		assertErrorCode(() -> templeCommandService.changeTempleStatus(templeUuid,
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED, null), OPERATOR_UUID), CommonErrorCode.FORBIDDEN);
+		verify(statusHistoryRepository, never()).save(any());
 	}
 
 	@Test
@@ -139,10 +179,10 @@ class TempleCommandServiceTest {
 		Temple temple = existingTemple();
 		given(templeReader.getTemple(any())).willReturn(temple);
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID);
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED, null), OPERATOR_UUID);
 
 		assertErrorCode(() -> templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.ACTIVE), OPERATOR_UUID),
+			new ChangeTempleStatusRequest(TempleStatus.ACTIVE, "사유"), OPERATOR_UUID),
 			TempleErrorCode.INVALID_TEMPLE_STATUS_TRANSITION);
 	}
 
@@ -154,21 +194,9 @@ class TempleCommandServiceTest {
 			.given(usageValidator).validateStatusChange(any(), any(), any());
 
 		assertErrorCode(() -> templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID),
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED, null), OPERATOR_UUID),
 			TempleErrorCode.TEMPLE_HAS_ACTIVE_BOOKINGS);
 		verify(statusHistoryRepository, never()).save(any());
-	}
-
-	@Test
-	void deleteTemple_blockedWhileProgramsRemain() {
-		Temple temple = existingTemple();
-		given(templeReader.getTemple(any())).willReturn(temple);
-		willThrow(new BusinessException(TempleErrorCode.TEMPLE_HAS_PROGRAMS))
-			.given(usageValidator).validateDeletable(any());
-
-		assertErrorCode(() -> templeCommandService.deleteTemple(UUID.randomUUID(), OPERATOR_UUID),
-			TempleErrorCode.TEMPLE_HAS_PROGRAMS);
-		assertThat(temple.getDeletedAt()).isNull();
 	}
 
 	@Test

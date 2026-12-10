@@ -6,6 +6,7 @@ public final class ColumnTypes {
 	public static final String UUID = "CHAR(36)";
 	public static final String TEXT = "TEXT";
 	public static final String SLOT_LOCK = "CHAR(19)";
+	public static final String JSON = "JSON";
 
 	private ColumnTypes() {
 	}

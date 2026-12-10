@@ -16,11 +16,6 @@ public class LocalProgramClient implements ProgramClient {
 	private final ProgramInternalService programInternalService;
 
 	@Override
-	public boolean hasPrograms(UUID templeUuid) {
-		return programInternalService.hasPrograms(templeUuid);
-	}
-
-	@Override
 	public boolean hasOnSalePrograms(UUID templeUuid) {
 		return programInternalService.hasOnSalePrograms(templeUuid);
 	}

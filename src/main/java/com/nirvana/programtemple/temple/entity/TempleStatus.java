@@ -33,6 +33,14 @@ public enum TempleStatus {
 		return PUBLIC_STATUSES.contains(this);
 	}
 
+	// 사용자에게 프로그램을 보여 주는 사찰 상태. 사찰과 프로그램 모두 ACTIVE 여야 노출한다 (#21, 12/07 결정)
+	// 사찰 정보는 INACTIVE 여도 상태와 함께 보이지만(PUBLIC_STATUSES), 그 사찰의 프로그램은 숨긴다
+	public static final TempleStatus PROGRAM_SELLING_STATUS = ACTIVE;
+
+	public boolean sellsPrograms() {
+		return this == PROGRAM_SELLING_STATUS;
+	}
+
 	// 사찰이 PREPARING 이어도 프로그램을 등록할 수 있다 (D-06 A). 폐쇄된 사찰만 막는다
 	public boolean canHostPrograms() {
 		return this != CLOSED;

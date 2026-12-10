@@ -9,6 +9,18 @@ spring:
   cloud:
     config:
       enabled: false
+  # outbox 이벤트를 보내는 Kafka. 키·값은 문자열(값은 봉투 JSON)이다 (K-12)
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        "[enable.idempotence]": true
+        "[max.block.ms]": 2000
+        "[request.timeout.ms]": 3000
+        "[delivery.timeout.ms]": 6000
 
 # 도메인마다 DB 연결을 따로 둔다. 계정은 자기 스키마 권한만 가진다 (12/02 결정)
 # JPA 설정은 DomainEntityManagerFactories 에 있다 (spring.datasource·spring.jpa 는 쓰지 않는다)
@@ -23,6 +35,18 @@ nirvana:
       jdbc-url: ${PROGRAM_DB_URL:jdbc:mysql://localhost:3306/nirvana_program?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
       username: ${PROGRAM_DB_USERNAME:}
       password: ${PROGRAM_DB_PASSWORD:}
+    passport:
+      jdbc-url: ${PASSPORT_DB_URL:jdbc:mysql://localhost:3306/nirvana_passport?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+      username: ${PASSPORT_DB_USERNAME:}
+      password: ${PASSPORT_DB_PASSWORD:}
+
+  # 도메인 이벤트 (outbox → Kafka). 끄면 이벤트는 outboxEvents 에 PENDING 으로 쌓였다가 켠 뒤에 보내진다
+  events:
+    publishing-enabled: ${EVENT_PUBLISHING_ENABLED:true}
+    dispatch-delay: ${EVENT_DISPATCH_DELAY:PT1S}
+    # 발행 토픽을 앱 시작 때 만든다. 복제 수는 공용 3, 로컬 단일 브로커는 KAFKA_REPLICATION_FACTOR=1
+    create-topics: ${EVENT_CREATE_TOPICS:true}
+    replication-factor: ${KAFKA_REPLICATION_FACTOR:3}
 
 eureka:
   client:

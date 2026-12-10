@@ -17,6 +17,9 @@ public record ProgramInfoChange(
 	LocalDate startDate,
 	LocalDate endDate,
 	boolean clearEndDate,
-	String rules
+	String rules,
+	String summary,
+	String preparation,
+	String contactEmail
 ) {
 }

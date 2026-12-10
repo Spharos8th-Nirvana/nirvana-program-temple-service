@@ -59,13 +59,16 @@ public class Program {
 	@Column(columnDefinition = ColumnTypes.TEXT)
 	private String description;
 
+	// 한 줄 소개 (12/2 결정, 상세 화면용)
+	private String summary;
+
 	private Integer adultPrice;
 
 	private Integer youthPrice;
 
 	private Integer nights;
 
-	// [논의 필요] DDL 은 자유 문자열(채식/일반식)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
+	// 자유 문자열(예: 채식/일반식). enum 으로 막지 않고 화면이 예시 문구를 보여 준다 (12/07 결정)
 	private String dietType;
 
 	private Boolean languageSupport;
@@ -75,7 +78,7 @@ public class Program {
 
 	private Boolean adminSuspended;
 
-	// [미구현] 관리자 강제 중지 API. 지금은 조회만 한다
+	// 관리자 운영 중지 사유 (와이어프레임 관리자 5. 프로그램 관리 "조치 사유")
 	private String adminSuspendReason;
 
 	@Column(columnDefinition = ColumnTypes.UUID)
@@ -83,7 +86,10 @@ public class Program {
 
 	private LocalDateTime adminSuspendedAt;
 
-	// [논의 필요] DDL 은 자유 문자열(상, 중, 하)이다. 정해진 값(enum)으로만 받을지 (팀, DDL 같이 수정)
+	// [12/6 수연 '일주일'정책 추가] 오픈 = 처음 판매(ACTIVE)로 바꾼 순간. NULL 이면 오픈 전 (결정 0015)
+	private LocalDateTime openedAt;
+
+	// 자유 문자열(예: 상, 중, 하). enum 으로 막지 않고 화면이 예시 문구를 보여 준다 (12/07 결정)
 	private String intensity;
 
 	private LocalDate startDate;
@@ -93,6 +99,13 @@ public class Program {
 
 	@Column(columnDefinition = ColumnTypes.TEXT)
 	private String rules;
+
+	// 준비물 (12/2 결정)
+	@Column(columnDefinition = ColumnTypes.TEXT)
+	private String preparation;
+
+	// 문의 이메일. 공개 상세에 노출되므로 사찰 공용 주소를 권장한다 (12/2 결정)
+	private String contactEmail;
 
 	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
 	private String createdBy;
@@ -111,14 +124,18 @@ public class Program {
 	private Integer version;
 
 	@Builder
-	private Program(String templeUuid, String name, ProgramCategory category, String description,
+	private Program(String templeUuid, String name, ProgramCategory category, String description, String summary,
 		Integer adultPrice, Integer youthPrice, Integer nights, String dietType, Boolean languageSupport,
-		String intensity, LocalDate startDate, LocalDate endDate, String rules, String createdBy) {
+		String intensity, LocalDate startDate, LocalDate endDate, String rules, String preparation,
+		String contactEmail, String createdBy) {
 		this.uuid = UUID.randomUUID().toString();
 		this.templeUuid = templeUuid;
 		this.name = name;
 		this.category = category;
 		this.description = description;
+		this.summary = summary;
+		this.preparation = preparation;
+		this.contactEmail = contactEmail;
 		this.adultPrice = adultPrice;
 		this.youthPrice = youthPrice;
 		this.nights = orKeep(nights, DEFAULT_NIGHTS);
@@ -148,6 +165,9 @@ public class Program {
 		this.startDate = orKeep(change.startDate(), startDate);
 		this.endDate = change.clearEndDate() ? null : orKeep(change.endDate(), endDate);
 		this.rules = orKeep(change.rules(), rules);
+		this.summary = orKeep(change.summary(), summary);
+		this.preparation = orKeep(change.preparation(), preparation);
+		this.contactEmail = orKeep(change.contactEmail(), contactEmail);
 		this.updatedBy = operatorUuid;
 		validatePeriod();
 	}
@@ -157,11 +177,37 @@ public class Program {
 		if (newStatus == ProgramStatus.ACTIVE && adminSuspended) {
 			throw new BusinessException(ProgramErrorCode.PROGRAM_ADMIN_SUSPENDED);
 		}
+		if (newStatus == ProgramStatus.ACTIVE && openedAt == null) {
+			this.openedAt = UtcDateTimes.now();
+		}
 		this.status = newStatus;
 		this.updatedBy = operatorUuid;
 	}
 
-	public void delete(String operatorUuid) {
+	// 관리자 운영 중지. 판매 목록·신규 예약에서 빠진다. 기존 예약은 유지 (정책: 판매 중지는 신규 예약만 막는다)
+	public void suspendByAdmin(String reason, String adminUuid) {
+		this.adminSuspended = true;
+		this.adminSuspendReason = reason;
+		this.adminSuspendedBy = adminUuid;
+		this.adminSuspendedAt = UtcDateTimes.now();
+	}
+
+	// 관리자 운영 재개. 운영자가 켠 상태(ACTIVE)였다면 바로 다시 판매된다
+	public void resumeByAdmin() {
+		this.adminSuspended = false;
+		this.adminSuspendReason = null;
+		this.adminSuspendedBy = null;
+		this.adminSuspendedAt = null;
+	}
+
+	// 이미지만 바뀌어도 version 이 올라가야 카탈로그가 새 대표 이미지를 반영한다
+	public void markImagesChanged(String operatorUuid) {
+		this.updatedBy = operatorUuid;
+		this.updatedAt = UtcDateTimes.now();
+	}
+
+	// 행을 지우기 직전에 표시한다. 삭제 이벤트(deleted=true)를 만들 때만 쓴다 (결정 0015, 소프트 삭제는 SUSPENDED)
+	public void markDeleted(String operatorUuid) {
 		this.deletedAt = UtcDateTimes.now();
 		this.updatedBy = operatorUuid;
 	}

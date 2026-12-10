@@ -33,13 +33,12 @@ public class BusinessApprovalQueryService {
 		return BusinessApprovalResponse.from(approvalReader.getLatestOf(operatorUuid));
 	}
 
-	// [권한] 요청자가 플랫폼 관리자인지 아직 확인하지 않는다
+	// 관리자 계정인지는 AdminBusinessApprovalController 의 @RequireAccountType(ADMIN) 으로 확인한다
 	public PageResponse<BusinessApprovalResponse> list(AdminBusinessApprovalSearchRequest condition,
 		PageQuery pageQuery) {
 		Pageable pageable = pageQuery.toPageable(ADMIN_LIST_SORT);
-		Page<BusinessApprovalRequest> page = condition.status() == null
-			? approvalRequestRepository.findAll(pageable)
-			: approvalRequestRepository.findByStatus(condition.status(), pageable);
+		Page<BusinessApprovalRequest> page = approvalRequestRepository.search(condition.status(),
+			condition.createdFromUtc(), condition.createdBeforeUtc(), condition.keywordPattern(), pageable);
 		return PageResponse.of(page, BusinessApprovalResponse::from);
 	}
 
