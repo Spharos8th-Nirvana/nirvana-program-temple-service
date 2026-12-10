@@ -25,6 +25,7 @@ public class BusinessApprovalCommandService {
 	private final BusinessApprovalRequestRepository approvalRequestRepository;
 	private final BusinessApprovalReader approvalReader;
 	private final OperatorAccountClient operatorAccountClient;
+	private final BusinessReviewEventRecorder reviewEventRecorder;
 
 	@TempleTransactional
 	public BusinessApprovalResponse submit(SubmitBusinessApprovalRequest request, UUID operatorUuid) {
@@ -39,6 +40,7 @@ public class BusinessApprovalCommandService {
 		BusinessApprovalRequest approvalRequest = approvalReader.getForReview(approvalRequestUuid);
 		approvalRequest.approve(adminUuid.toString());
 		approvalRequestRepository.flush();
+		reviewEventRecorder.recordApproved(approvalRequest);
 		operatorAccountClient.activateApprovedOperator(UUID.fromString(approvalRequest.getOperatorUuid()));
 		return BusinessApprovalResponse.from(approvalRequest);
 	}
@@ -50,6 +52,7 @@ public class BusinessApprovalCommandService {
 		BusinessApprovalRequest approvalRequest = approvalReader.getForReview(approvalRequestUuid);
 		approvalRequest.reject(adminUuid.toString(), request.rejectReason());
 		approvalRequestRepository.flush();
+		reviewEventRecorder.recordRejected(approvalRequest);
 		return BusinessApprovalResponse.from(approvalRequest);
 	}
 

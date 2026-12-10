@@ -44,6 +44,9 @@ class BusinessApprovalCommandServiceTest {
 	@Mock
 	private OperatorAccountClient operatorAccountClient;
 
+	@Mock
+	private BusinessReviewEventRecorder reviewEventRecorder;
+
 	@InjectMocks
 	private BusinessApprovalCommandService commandService;
 
@@ -97,6 +100,8 @@ class BusinessApprovalCommandServiceTest {
 
 		assertThat(response.status()).isEqualTo(ApprovalStatus.APPROVED);
 		verify(operatorAccountClient).activateApprovedOperator(OPERATOR_UUID);
+		verify(reviewEventRecorder).recordApproved(pending);
+		verify(reviewEventRecorder, never()).recordRejected(any());
 	}
 
 	@Test
@@ -110,6 +115,8 @@ class BusinessApprovalCommandServiceTest {
 		assertThat(response.status()).isEqualTo(ApprovalStatus.REJECTED);
 		assertThat(response.rejectReason()).isEqualTo("증빙 불일치");
 		verify(operatorAccountClient, never()).activateApprovedOperator(any());
+		verify(reviewEventRecorder).recordRejected(pending);
+		verify(reviewEventRecorder, never()).recordApproved(any());
 	}
 
 	private static SubmitBusinessApprovalRequest submitRequest() {
