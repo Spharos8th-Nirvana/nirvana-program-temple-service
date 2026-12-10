@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 // 스탬프 도안 초안 저장·수정·활성화 (#27)
 // 도안은 바꿀 때마다 새 버전이고, 초안(DRAFT)으로 저장했다가 활성화해야 스탬프 발급에 쓰인다
 // [권한] 도장 관련은 조회·등록·수정·활성화 모두 OWNER 전용이다 (12/10 결정). 직원에게 열 일이 없어 TEMPLE_UPDATE 로 확인한다
-// [미구현] 활성화마다 outboxEvents 에 StampTemplateActivated 저장 (Kafka 연결 후, passport 가 사본을 받는다)
+// 활성화할 때마다 StampTemplateActivated 를 outboxEvents 에 저장한다. passport 가 이걸로 도안 사본을 만든다
 @Service
 @RequiredArgsConstructor
 public class StampDesignCommandService {
@@ -30,6 +30,7 @@ public class StampDesignCommandService {
 	private final StampDesignRepository stampDesignRepository;
 	private final TempleRepository templeRepository;
 	private final OperatorPermissionChecker permissionChecker;
+	private final StampDesignEventRecorder eventRecorder;
 
 	// 새 버전을 초안으로 저장한다
 	@TempleTransactional
@@ -72,6 +73,7 @@ public class StampDesignCommandService {
 
 		disableActive(temple.getId(), operatorUuid.toString());
 		design.activate(operatorUuid.toString());
+		eventRecorder.recordActivated(temple, design);
 		return StampDesignResponse.of(design, temple.getUuid());
 	}
 

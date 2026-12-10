@@ -3,10 +3,12 @@ package com.nirvana.programtemple.temple.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +52,9 @@ class StampDesignCommandServiceTest {
 	@Mock
 	private OperatorPermissionChecker permissionChecker;
 
+	@Mock
+	private StampDesignEventRecorder eventRecorder;
+
 	@InjectMocks
 	private StampDesignCommandService commandService;
 
@@ -77,6 +82,7 @@ class StampDesignCommandServiceTest {
 
 		assertThat(response.versionNo()).isEqualTo(2);
 		verify(stampDesignRepository, never()).findByTempleIdAndStatus(any(), any());
+		verifyNoInteractions(eventRecorder);
 	}
 
 	@Test
@@ -171,6 +177,7 @@ class StampDesignCommandServiceTest {
 		StampDesignResponse response = commandService.activate(TEMPLE_UUID, uuidOf(draft), OPERATOR_UUID);
 
 		assertThat(response.status()).isEqualTo(StampDesignStatus.ACTIVE);
+		verify(eventRecorder).recordActivated(any(Temple.class), eq(draft));
 	}
 
 	@Test
@@ -187,6 +194,7 @@ class StampDesignCommandServiceTest {
 		assertThat(previous.getStatus()).isEqualTo(StampDesignStatus.DISABLED);
 		assertThat(draft.getStatus()).isEqualTo(StampDesignStatus.ACTIVE);
 		verify(stampDesignRepository).flush();
+		verify(eventRecorder).recordActivated(any(Temple.class), eq(draft));
 	}
 
 	@ParameterizedTest
@@ -198,6 +206,7 @@ class StampDesignCommandServiceTest {
 
 		assertErrorCode(() -> commandService.activate(TEMPLE_UUID, uuidOf(design), OPERATOR_UUID),
 			TempleErrorCode.STAMP_DESIGN_NOT_DRAFT);
+		verifyNoInteractions(eventRecorder);
 	}
 
 	private void givenLockedTemple() {
