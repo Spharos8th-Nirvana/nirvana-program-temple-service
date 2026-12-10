@@ -16,4 +16,10 @@ public interface StampRepository extends JpaRepository<Stamp, Long> {
 	Optional<Stamp> findByUuidAndUserUuid(String uuid, String userUuid);
 
 	long countByUserUuid(String userUuid);
+
+	// 사람·사찰당 1개 (정책). 발급 전에 이미 받았는지 확인한다
+	boolean existsByPassportIdAndTempleUuid(Long passportId, String templeUuid);
+
+	// 같은 예약으로 두 번 발급하지 않는다
+	boolean existsByBookingUuid(String bookingUuid);
 }

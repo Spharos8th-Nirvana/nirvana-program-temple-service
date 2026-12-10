@@ -21,6 +21,15 @@ spring:
         "[max.block.ms]": 2000
         "[request.timeout.ms]": 3000
         "[delivery.timeout.ms]": 6000
+    # 이벤트를 받는 Kafka (passport: 이용완료 → 스탬프 발급, 도안 활성화 → 도안 사본). 실패는 직접 커밋해 DLT 로 보낸다 (K-13~K-16)
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
+      auto-startup: ${EVENT_CONSUMING_ENABLED:true}
 
 # 도메인마다 DB 연결을 따로 둔다. 계정은 자기 스키마 권한만 가진다 (12/02 결정)
 # JPA 설정은 DomainEntityManagerFactories 에 있다 (spring.datasource·spring.jpa 는 쓰지 않는다)
