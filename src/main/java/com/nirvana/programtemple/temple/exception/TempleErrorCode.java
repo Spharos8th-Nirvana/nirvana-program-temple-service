@@ -39,7 +39,12 @@ public enum TempleErrorCode implements ErrorCode {
 
 	// 취소·환불 정책
 	DUPLICATE_POLICY_DEADLINE(HttpStatus.BAD_REQUEST, "같은 기한의 구간을 두 번 등록할 수 없습니다."),
-	CANCELLATION_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "등록된 취소·환불 정책이 없습니다.");
+	CANCELLATION_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "등록된 취소·환불 정책이 없습니다."),
+
+	// 스탬프 도안
+	STAMP_DESIGN_NOT_FOUND(HttpStatus.NOT_FOUND, "스탬프 도안을 찾을 수 없습니다."),
+	STAMP_DESIGN_NOT_DRAFT(HttpStatus.CONFLICT, "초안 상태의 도안만 수정하거나 활성화할 수 있습니다."),
+	STAMP_DESIGN_MEDIA_ALREADY_USED(HttpStatus.CONFLICT, "이미 도안으로 쓰인 이미지입니다.");
 
 	private final HttpStatus status;
 	private final String message;

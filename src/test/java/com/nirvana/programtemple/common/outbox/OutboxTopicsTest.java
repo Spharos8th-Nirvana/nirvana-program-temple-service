@@ -17,6 +17,7 @@ class OutboxTopicsTest {
 		"ScheduleSaleStatusChanged, nirvana.program.schedule-lifecycle",
 		"ProgramUpserted, nirvana.program.program-upserted",
 		"TempleUpserted, nirvana.temple.temple-upserted",
+		"StampTemplateActivated, nirvana.temple.stamp-template-activated",
 		"MediaAttached, nirvana.media.media-lifecycle",
 		"MediaDetached, nirvana.media.media-lifecycle"
 	})
