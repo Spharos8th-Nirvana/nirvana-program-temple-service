@@ -111,7 +111,7 @@ class ProgramReaderTest {
 	}
 
 	private static Program program(LocalDate endDate) {
-		return new CreateProgramRequest(TEMPLE_UUID, "템플스테이", ProgramCategory.DAY, null, 30000, 20000, null,
+		return new CreateProgramRequest(TEMPLE_UUID, "템플스테이", ProgramCategory.TEMPLE_STAY, null, 30000, 20000, null,
 			null, null, null, null, endDate, "이용규칙", null, null, null).toEntity(UUID.randomUUID().toString());
 	}
 }

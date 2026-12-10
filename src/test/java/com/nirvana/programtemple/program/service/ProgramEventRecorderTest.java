@@ -145,7 +145,7 @@ class ProgramEventRecorderTest {
 		Program program = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("템플스테이")
-			.category(ProgramCategory.DAY)
+			.category(ProgramCategory.TEMPLE_STAY)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.rules("이용규칙")

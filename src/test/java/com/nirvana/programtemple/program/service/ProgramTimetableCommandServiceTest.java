@@ -57,7 +57,7 @@ class ProgramTimetableCommandServiceTest {
 	private final Program program = Program.builder()
 		.templeUuid(TEMPLE_UUID.toString())
 		.name("템플스테이")
-		.category(ProgramCategory.OVERNIGHT)
+		.category(ProgramCategory.TEMPLE_STAY)
 		.adultPrice(70000)
 		.youthPrice(50000)
 		.nights(1)
