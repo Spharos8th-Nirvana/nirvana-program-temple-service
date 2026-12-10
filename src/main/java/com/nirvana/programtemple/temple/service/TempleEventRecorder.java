@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 
 import com.nirvana.programtemple.common.outbox.OutboxMessageFactory;
+import com.nirvana.programtemple.temple.entity.StatusChangerType;
 import com.nirvana.programtemple.temple.entity.Temple;
 import com.nirvana.programtemple.temple.entity.TempleOutboxEvent;
 import com.nirvana.programtemple.temple.entity.TempleStatus;
@@ -15,14 +16,14 @@ import com.nirvana.programtemple.temple.repository.TempleOutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 
 // 사찰 이벤트를 nirvana_temple.outboxEvents 에 저장한다. 사찰 변경과 같은 트랜잭션에서 불러야 한다
-// 토픽 nirvana.temple.temple, 파티션 키 templeUuid (DESIGN.md). sourceVersion 은 temples.version
+// 토픽은 OutboxTopics 가 이벤트 이름으로 정한다: TempleUpserted → nirvana.temple.temple-upserted,
+// TempleStatusChanged → nirvana.temple.temple-status-changed. 파티션 키 templeUuid. sourceVersion 은 temples.version
 // 변경이 DB 에 반영된 뒤(flush 후) 불러야 sourceVersion 이 맞다
 @Component
 @RequiredArgsConstructor
 public class TempleEventRecorder {
 
 	static final String AGGREGATE_TYPE = "TEMPLE";
-	private static final String CHANGED_BY_OWNER = "OWNER";
 
 	private final OutboxMessageFactory messageFactory;
 	private final TempleOutboxEventRepository outboxRepository;
@@ -52,14 +53,14 @@ public class TempleEventRecorder {
 	}
 
 	// 상태 변경 (통합본 19번, TEM-S-007). 같은 트랜잭션에서 recordUpserted(7번)도 함께 저장해야 sourceVersion 이 같다
-	// [미구현] 관리자 상태 변경 API 가 없어 changedByType 은 OWNER 뿐이다. 생기면 호출하는 쪽이 ADMIN 을 넘긴다
-	public void recordStatusChanged(Temple temple, TempleStatus beforeStatus, String reason) {
+	public void recordStatusChanged(Temple temple, TempleStatus beforeStatus, StatusChangerType changedByType,
+		String reason) {
 		record(temple, "TempleStatusChanged", fields(
 			"templeUuid", temple.getUuid(),
 			"beforeStatus", beforeStatus.name(),
 			"status", temple.getStatus().name(),
 			"statusChanging", Boolean.TRUE.equals(temple.getStatusChanging()),
-			"changedByType", CHANGED_BY_OWNER,
+			"changedByType", changedByType.name(),
 			"reason", reason,
 			"sourceVersion", sourceVersion(temple)));
 	}

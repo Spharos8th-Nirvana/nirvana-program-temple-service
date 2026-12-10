@@ -17,6 +17,7 @@ public enum TempleErrorCode implements ErrorCode {
 	TEMPLE_NOT_VISIBLE(HttpStatus.NOT_FOUND, "현재 공개되지 않은 사찰입니다."),
 	INVALID_REGION(HttpStatus.BAD_REQUEST, "사용할 수 없는 지역 코드입니다."),
 	TEMPLE_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 사찰이 등록된 사업자 정보입니다."),
+	ADMIN_STATUS_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "관리자는 일시 중지(INACTIVE)로만 바꿀 수 있습니다."),
 	INVALID_TEMPLE_STATUS_TRANSITION(HttpStatus.CONFLICT, "지금 상태에서는 요청한 상태로 바꿀 수 없습니다."),
 	TEMPLE_HAS_ON_SALE_PROGRAMS(HttpStatus.CONFLICT, "판매 중인 프로그램이 있어 일시 중단할 수 없습니다."),
 	TEMPLE_HAS_ACTIVE_BOOKINGS(HttpStatus.CONFLICT, "결제 대기 또는 확정된 예약이 있습니다."),
@@ -38,7 +39,12 @@ public enum TempleErrorCode implements ErrorCode {
 
 	// 취소·환불 정책
 	DUPLICATE_POLICY_DEADLINE(HttpStatus.BAD_REQUEST, "같은 기한의 구간을 두 번 등록할 수 없습니다."),
-	CANCELLATION_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "등록된 취소·환불 정책이 없습니다.");
+	CANCELLATION_POLICY_NOT_FOUND(HttpStatus.NOT_FOUND, "등록된 취소·환불 정책이 없습니다."),
+
+	// 스탬프 도안
+	STAMP_DESIGN_NOT_FOUND(HttpStatus.NOT_FOUND, "스탬프 도안을 찾을 수 없습니다."),
+	STAMP_DESIGN_NOT_DRAFT(HttpStatus.CONFLICT, "초안 상태의 도안만 수정하거나 활성화할 수 있습니다."),
+	STAMP_DESIGN_MEDIA_ALREADY_USED(HttpStatus.CONFLICT, "이미 도안으로 쓰인 이미지입니다.");
 
 	private final HttpStatus status;
 	private final String message;

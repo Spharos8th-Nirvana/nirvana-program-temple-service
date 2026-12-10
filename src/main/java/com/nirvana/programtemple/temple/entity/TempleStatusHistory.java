@@ -61,6 +61,13 @@ public class TempleStatusHistory {
 		return new TempleStatusHistory(templeId, previousStatus, newStatus, StatusChangerType.OWNER, ownerUuid);
 	}
 
+	// 플랫폼 관리자가 바꾼 이력
+	// [권한] 요청자가 SUPER_ADMIN 같은 세부 역할인지는 아직 확인하지 않는다
+	public static TempleStatusHistory byAdmin(Long templeId, TempleStatus previousStatus, TempleStatus newStatus,
+		String adminUuid) {
+		return new TempleStatusHistory(templeId, previousStatus, newStatus, StatusChangerType.ADMIN, adminUuid);
+	}
+
 	@PrePersist
 	void onCreate() {
 		this.createdAt = UtcDateTimes.now();

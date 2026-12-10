@@ -24,7 +24,8 @@ import com.nirvana.programtemple.program.repository.TempleGateRepository;
 import lombok.RequiredArgsConstructor;
 
 // 프로그램·회차 이벤트를 nirvana_program.outboxEvents 에 저장한다. 업무 변경과 같은 트랜잭션에서 불러야 한다
-// 토픽 nirvana.program.program / nirvana.program.schedule, 파티션 키 aggregateUuid (DESIGN.md)
+// 토픽은 OutboxTopics 가 이벤트 이름으로 정한다 (예: ProgramUpserted → nirvana.program.program-upserted,
+// ScheduleCreated·ScheduleCapacityChanged·ScheduleSaleStatusChanged → nirvana.program.schedule-lifecycle). 파티션 키 aggregateUuid
 // 예약용(#23): ScheduleCreated·ScheduleCapacityChanged·ScheduleSaleStatusChanged (PRG-X-004~006, BK-48)
 // 화면 조회 모델용(#55): ProgramUpserted·ProgramStatusChanged·ScheduleUpserted. [임의] payload 는 카탈로그 테이블 칸 기준
 @Component
@@ -93,6 +94,20 @@ public class ProgramEventRecorder {
 	// [임의] 예약 재고(scheduleInventory)에 templeUuid 칸이 있어 같이 담는다
 	public void recordScheduleCreated(ProgramSchedule schedule, ScheduleSale sale) {
 		record(SCHEDULE, schedule.getUuid(), "ScheduleCreated", fields(
+			"scheduleUuid", schedule.getUuid(),
+			"programUuid", schedule.getProgram().getUuid(),
+			"templeUuid", schedule.getProgram().getTempleUuid(),
+			"startDate", schedule.getSlot().getOperationStartDate(),
+			"endDate", schedule.getSlot().getOperationEndDate(),
+			"capacity", schedule.getMaxCapacity(),
+			"bookable", sale.bookable(),
+			"saleVersion", schedule.getSaleVersion()));
+	}
+
+	// 회차 날짜 변경. 예약이 없는 회차만 날짜를 바꿀 수 있어서 예약은 재고의 날짜를 이 값으로 고친다 (12/9 합의)
+	// 정원도 같이 담으므로 같은 수정에서는 ScheduleCapacityChanged 를 따로 보내지 않는다
+	public void recordScheduleUpdated(ProgramSchedule schedule, ScheduleSale sale) {
+		record(SCHEDULE, schedule.getUuid(), "ScheduleUpdated", fields(
 			"scheduleUuid", schedule.getUuid(),
 			"programUuid", schedule.getProgram().getUuid(),
 			"templeUuid", schedule.getProgram().getTempleUuid(),
