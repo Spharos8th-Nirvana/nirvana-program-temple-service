@@ -32,7 +32,7 @@ class OutboxEventTest {
 
 	// 실패 n번째 재시도 간격 2^n 초, 최대 300초
 	@ParameterizedTest
-	@CsvSource({"1,2", "2,4", "3,8", "4,16"})
+	@CsvSource({"1,2", "2,4", "3,8", "4,16", "8,256", "9,300"})
 	void recordFailure_backsOffExponentially(int failures, long expectedSeconds) {
 		ProgramOutboxEvent event = newEvent();
 		LocalDateTime before = UtcDateTimes.now();
@@ -48,12 +48,15 @@ class OutboxEventTest {
 	}
 
 	@Test
-	void recordFailure_givesUpAtFifthFailure() {
+	void recordFailure_givesUpAtTenthFailure() {
 		ProgramOutboxEvent event = newEvent();
 
-		for (int i = 0; i < 5; i++) {
+		for (int i = 0; i < 9; i++) {
 			event.recordFailure("boom");
 		}
+		assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
+
+		event.recordFailure("boom");
 
 		assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
 		assertThat(event.getLastError()).isEqualTo("boom");
