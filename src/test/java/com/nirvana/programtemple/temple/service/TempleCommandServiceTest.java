@@ -137,16 +137,17 @@ class TempleCommandServiceTest {
 		given(templeReader.getTemple(any())).willReturn(temple);
 
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.PREPARING), OPERATOR_UUID);
+			new ChangeTempleStatusRequest(TempleStatus.PREPARING, null), OPERATOR_UUID);
 		verify(statusHistoryRepository, never()).save(any());
 		verify(eventPublisher, never()).publishEvent(any(Object.class));
 
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.ACTIVE), OPERATOR_UUID);
+			new ChangeTempleStatusRequest(TempleStatus.ACTIVE, "사유"), OPERATOR_UUID);
 		assertThat(temple.getStatus()).isEqualTo(TempleStatus.ACTIVE);
 		verify(statusHistoryRepository).save(any(TempleStatusHistory.class));
 		verify(eventPublisher).publishEvent(any(TempleChanged.class));
-		verify(eventRecorder).recordStatusChanged(temple, TempleStatus.PREPARING);
+		verify(eventRecorder).recordUpserted(temple);
+		verify(eventRecorder).recordStatusChanged(temple, TempleStatus.PREPARING, "사유");
 	}
 
 	@Test
@@ -169,7 +170,7 @@ class TempleCommandServiceTest {
 			.given(permissionChecker).check(OPERATOR_UUID, templeUuid, OperatorAction.TEMPLE_STATUS_UPDATE);
 
 		assertErrorCode(() -> templeCommandService.changeTempleStatus(templeUuid,
-			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID), CommonErrorCode.FORBIDDEN);
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED, null), OPERATOR_UUID), CommonErrorCode.FORBIDDEN);
 		verify(statusHistoryRepository, never()).save(any());
 	}
 
@@ -178,10 +179,10 @@ class TempleCommandServiceTest {
 		Temple temple = existingTemple();
 		given(templeReader.getTemple(any())).willReturn(temple);
 		templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID);
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED, null), OPERATOR_UUID);
 
 		assertErrorCode(() -> templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.ACTIVE), OPERATOR_UUID),
+			new ChangeTempleStatusRequest(TempleStatus.ACTIVE, "사유"), OPERATOR_UUID),
 			TempleErrorCode.INVALID_TEMPLE_STATUS_TRANSITION);
 	}
 
@@ -193,7 +194,7 @@ class TempleCommandServiceTest {
 			.given(usageValidator).validateStatusChange(any(), any(), any());
 
 		assertErrorCode(() -> templeCommandService.changeTempleStatus(UUID.randomUUID(),
-			new ChangeTempleStatusRequest(TempleStatus.CLOSED), OPERATOR_UUID),
+			new ChangeTempleStatusRequest(TempleStatus.CLOSED, null), OPERATOR_UUID),
 			TempleErrorCode.TEMPLE_HAS_ACTIVE_BOOKINGS);
 		verify(statusHistoryRepository, never()).save(any());
 	}

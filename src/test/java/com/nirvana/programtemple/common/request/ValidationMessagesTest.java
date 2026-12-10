@@ -35,7 +35,7 @@ class ValidationMessagesTest {
 
 	@Test
 	void notNull_isKorean() {
-		assertThat(messagesOf(new ChangeTempleStatusRequest(null))).containsExactly("필수 입력값입니다.");
+		assertThat(messagesOf(new ChangeTempleStatusRequest(null, null))).containsExactly("필수 입력값입니다.");
 	}
 
 	@Test

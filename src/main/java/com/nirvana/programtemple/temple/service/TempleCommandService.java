@@ -92,7 +92,9 @@ public class TempleCommandService {
 		statusHistoryRepository.save(
 			TempleStatusHistory.byOwner(temple.getId(), previousStatus, newStatus, operatorUuid.toString()));
 		templeRepository.flush();
-		eventRecorder.recordStatusChanged(temple, previousStatus);
+		// 통합본 7·19번: 상태가 바뀌면 현재 상태 전체(7번)와 변경 알림(19번)을 같은 sourceVersion 으로 저장한다
+		eventRecorder.recordUpserted(temple);
+		eventRecorder.recordStatusChanged(temple, previousStatus, request.reason());
 		eventPublisher.publishEvent(TempleChanged.from(temple));
 		return toDetail(temple);
 	}
