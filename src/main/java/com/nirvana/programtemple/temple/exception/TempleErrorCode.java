@@ -18,6 +18,8 @@ public enum TempleErrorCode implements ErrorCode {
 	INVALID_REGION(HttpStatus.BAD_REQUEST, "사용할 수 없는 지역 코드입니다."),
 	TEMPLE_ALREADY_REGISTERED(HttpStatus.CONFLICT, "이미 사찰이 등록된 사업자 정보입니다."),
 	ADMIN_STATUS_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "관리자는 일시 중지(INACTIVE)로만 바꿀 수 있습니다."),
+	CERTIFICATE_MEDIA_NOT_ATTACHABLE(HttpStatus.BAD_REQUEST, "증빙 파일을 사용할 수 없습니다. 파일을 다시 올려주세요."),
+	MEDIA_SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "파일 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해주세요."),
 	INVALID_TEMPLE_STATUS_TRANSITION(HttpStatus.CONFLICT, "지금 상태에서는 요청한 상태로 바꿀 수 없습니다."),
 	TEMPLE_HAS_ON_SALE_PROGRAMS(HttpStatus.CONFLICT, "판매 중인 프로그램이 있어 일시 중단할 수 없습니다."),
 	TEMPLE_HAS_ACTIVE_BOOKINGS(HttpStatus.CONFLICT, "결제 대기 또는 확정된 예약이 있습니다."),

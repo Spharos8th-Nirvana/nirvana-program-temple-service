@@ -1,11 +1,14 @@
 package com.nirvana.programtemple.temple.service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.temple.client.MediaAttachability;
+import com.nirvana.programtemple.temple.client.MediaClient;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
 import com.nirvana.programtemple.temple.dto.request.RejectBusinessApprovalRequest;
 import com.nirvana.programtemple.temple.dto.request.OperatorReviewIntakeRequest;
@@ -25,6 +28,7 @@ public class BusinessApprovalCommandService {
 
 	private final BusinessApprovalRequestRepository approvalRequestRepository;
 	private final BusinessApprovalReader approvalReader;
+	private final MediaClient mediaClient;
 	private final BusinessReviewEventRecorder reviewEventRecorder;
 
 	// Auth 의 운영자 가입 신청을 심사 대상으로 접수한다 (#70)
@@ -38,6 +42,7 @@ public class BusinessApprovalCommandService {
 			return receivePending(pending.get(), candidate);
 		}
 		validateReceivable(request, candidate.getOperatorUuid());
+		validateCertificate(request);
 		return OperatorReviewIntakeResponse.from(approvalRequestRepository.save(candidate));
 	}
 
@@ -69,6 +74,19 @@ public class BusinessApprovalCommandService {
 			throw new BusinessException(TempleErrorCode.APPROVAL_REQUEST_CONTENT_CONFLICT);
 		}
 		return OperatorReviewIntakeResponse.from(pending);
+	}
+
+	// 증빙 파일은 신청자가 올린, 아직 어디에도 연결되지 않은 파일이어야 한다. Media 가 응답하지 않으면 접수하지 않는다
+	// [임의] 가입 전에는 로그인 상태가 아니라 업로드 주체를 operatorUuid 로 본다 (Media·Auth 확인 필요, #107)
+	private void validateCertificate(OperatorReviewIntakeRequest request) {
+		if (request.certificateMediaUuid() == null) {
+			return;
+		}
+		MediaAttachability result = mediaClient.checkAttachable(request.operatorUuid(),
+			List.of(request.certificateMediaUuid()));
+		if (!result.attachable()) {
+			throw new BusinessException(TempleErrorCode.CERTIFICATE_MEDIA_NOT_ATTACHABLE);
+		}
 	}
 
 	// 반려된 운영자는 다시 신청할 수 있다
