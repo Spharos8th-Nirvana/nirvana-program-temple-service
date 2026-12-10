@@ -32,6 +32,7 @@ public class AdminProgramCommandService {
 		Map<ProgramSchedule, ScheduleSale> before = saleTracker.captureProgram(program);
 		program.suspendByAdmin(request.reason().strip(), adminUuid.toString());
 		recordStatusChanged(program, before);
+		eventRecorder.recordProgramAdminSuspended(program);
 		return ProgramManagementResponse.from(program, programReader.getTimetables(program),
 			programReader.getImages(program));
 	}

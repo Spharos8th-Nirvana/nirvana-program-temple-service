@@ -24,6 +24,13 @@ class OutboxTopicsTest {
 	}
 
 	@Test
+	void allTopics_listsEachTopicOnce() {
+		assertThat(OutboxTopics.allTopics()).doesNotHaveDuplicates()
+			.contains("nirvana.program.schedule-lifecycle", "nirvana.program.program-upserted",
+				"nirvana.temple.temple-upserted", "nirvana.media.media-lifecycle");
+	}
+
+	@Test
 	void topicOf_rejectsUnknownEventType() {
 		assertThatThrownBy(() -> OutboxTopics.topicOf("Unknown")).isInstanceOf(IllegalStateException.class);
 	}

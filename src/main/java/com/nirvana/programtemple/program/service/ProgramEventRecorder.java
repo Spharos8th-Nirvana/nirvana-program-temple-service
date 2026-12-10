@@ -65,7 +65,12 @@ public class ProgramEventRecorder {
 	}
 
 	// 판매 상태 변경, 관리자 중지·재개, 삭제
+	// 예약의 programReferences 는 status·adminSuspended 를 ProgramUpserted 로만 받는다 (통합본 20번)
+	// 그래서 행이 남는 변경에는 ProgramUpserted 도 함께 남긴다. 행째 지우는 삭제는 사본을 갱신할 값이 없어 남기지 않는다
 	public void recordProgramStatusChanged(Program program) {
+		if (program.getDeletedAt() == null) {
+			recordProgramUpserted(program);
+		}
 		record(PROGRAM, program.getUuid(), "ProgramStatusChanged", fields(
 			"programUuid", program.getUuid(),
 			"templeUuid", program.getTempleUuid(),
@@ -73,6 +78,14 @@ public class ProgramEventRecorder {
 			"adminSuspended", program.getAdminSuspended(),
 			"deleted", program.getDeletedAt() != null,
 			"sourceVersion", sourceVersion(program)));
+	}
+
+	// 관리자 운영 중지 알림 (통합본 21번, Notification 이 사찰 운영자에게 알린다). 재개는 알리지 않는다
+	public void recordProgramAdminSuspended(Program program) {
+		record(PROGRAM, program.getUuid(), "ProgramAdminSuspended", fields(
+			"programUuid", program.getUuid(),
+			"templeUuid", program.getTempleUuid(),
+			"reason", program.getAdminSuspendReason()));
 	}
 
 	// 회차 생성 (PRG-X-004). 예약은 재고 행이 없을 때만 만든다
