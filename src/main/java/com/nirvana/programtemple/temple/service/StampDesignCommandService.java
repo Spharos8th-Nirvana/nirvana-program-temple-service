@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 
 // 스탬프 도안 초안 저장·수정·활성화 (#27)
 // 도안은 바꿀 때마다 새 버전이고, 초안(DRAFT)으로 저장했다가 활성화해야 스탬프 발급에 쓰인다
-// [권한] 지금은 OWNER 전용 작업(TEMPLE_UPDATE)으로 확인한다. stampUpdate 는 OperatorAction 에 없다 (직원 권한은 #24)
+// [권한] 도장 관련은 조회·등록·수정·활성화 모두 OWNER 전용이다 (12/10 결정). 직원에게 열 일이 없어 TEMPLE_UPDATE 로 확인한다
 // [미구현] 활성화마다 outboxEvents 에 StampTemplateActivated 저장 (Kafka 연결 후, passport 가 사본을 받는다)
 @Service
 @RequiredArgsConstructor

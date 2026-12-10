@@ -2,6 +2,7 @@ package com.nirvana.programtemple.temple.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
 import com.nirvana.programtemple.temple.dto.response.StampDesignResponse;
 import com.nirvana.programtemple.temple.entity.StampDesign;
@@ -49,6 +51,7 @@ class StampDesignQueryServiceTest {
 		List<StampDesignResponse> responses = queryService.listDesigns(TEMPLE_UUID, OPERATOR_UUID);
 
 		assertThat(responses).extracting(StampDesignResponse::versionNo).containsExactly(3, 2, 1);
+		verify(permissionChecker).check(OPERATOR_UUID, TEMPLE_UUID, OperatorAction.TEMPLE_UPDATE);
 	}
 
 	private static StampDesign design(int versionNo) {

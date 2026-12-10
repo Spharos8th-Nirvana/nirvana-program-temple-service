@@ -15,7 +15,7 @@ import com.nirvana.programtemple.temple.repository.StampDesignRepository;
 import lombok.RequiredArgsConstructor;
 
 // 스탬프 도안 버전 목록. 사찰 운영자가 활성·초안·지난 버전을 함께 본다
-// [권한] 조회는 모든 역할이 가진다. 지금은 OWNER 만 통과하는 임시 확인기를 따른다 (#24)
+// [권한] 도장 관련은 조회도 OWNER 전용이다 (12/10 결정). 그래서 TEMPLE_UPDATE 로 확인한다
 @Service
 @RequiredArgsConstructor
 public class StampDesignQueryService {
@@ -27,7 +27,7 @@ public class StampDesignQueryService {
 	// 최신 버전부터
 	@TempleTransactional(readOnly = true)
 	public List<StampDesignResponse> listDesigns(UUID templeUuid, UUID operatorUuid) {
-		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_READ);
+		permissionChecker.check(operatorUuid, templeUuid, OperatorAction.TEMPLE_UPDATE);
 		Temple temple = templeReader.getTemple(templeUuid);
 		return StampDesignResponse.listOf(
 			stampDesignRepository.findByTempleIdOrderByVersionNoDesc(temple.getId()), temple.getUuid());
