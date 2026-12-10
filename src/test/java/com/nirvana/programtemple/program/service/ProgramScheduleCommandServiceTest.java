@@ -20,8 +20,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -102,37 +100,13 @@ class ProgramScheduleCommandServiceTest {
 		verify(eventRecorder).recordScheduleUpserted(any(ProgramSchedule.class));
 	}
 
-	// PRG-S-004: 회차의 박수는 프로그램의 박수와 같아야 한다 (12/10 결정)
-	@ParameterizedTest
-	@CsvSource({"0,1", "1,0", "1,2"})
-	void createSchedule_rejectsNightsThatDoNotMatchProgram(int programNights, int nights) {
-		Program target = Program.builder()
-			.templeUuid(UUID.randomUUID().toString())
-			.name("프로그램")
-			.category(ProgramCategory.TEMPLE_STAY)
-			.nights(programNights)
-			.adultPrice(30000)
-			.youthPrice(20000)
-			.rules("이용규칙")
-			.createdBy(OPERATOR_UUID.toString())
-			.build();
-		given(programReader.getProgram(any())).willReturn(target);
-
-		assertThatThrownBy(() -> scheduleCommandService.createSchedule(UUID.randomUUID(),
-			new CreateProgramScheduleRequest(DAY, DAY.plusDays(nights), TWO_PM, SIX_PM, 20), OPERATOR_UUID))
-			.isInstanceOf(BusinessException.class)
-			.extracting(e -> ((BusinessException)e).getErrorCode())
-			.isEqualTo(ProgramErrorCode.SCHEDULE_NIGHTS_MISMATCH);
-		verify(scheduleRepository, never()).save(any());
-	}
-
+	// 12/10 결정: 유형이 없어져 회차 박수는 검증하지 않는다 (프로그램 박수와 달라도 열 수 있다)
 	@Test
-	void createSchedule_allowsNightsEqualToProgramNights() {
+	void createSchedule_doesNotCheckNightsAgainstProgram() {
 		Program target = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("프로그램")
 			.category(ProgramCategory.OTHER)
-			.nights(2)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.rules("이용규칙")
@@ -346,12 +320,10 @@ class ProgramScheduleCommandServiceTest {
 	// 2027-01-01(금)부터 01-29까지 매주 금요일 → 1/1, 1/8, 1/15, 1/22, 1/29. 1/8 은 이미 있어서 건너뛴다
 	@Test
 	void createRecurringSchedules_createsEachWeekdayAndSkipsExistingSlot() {
-		// 1박 회차는 1박으로 등록한 프로그램에서만 열 수 있다 (PRG-S-004)
 		Program overnight = Program.builder()
 			.templeUuid(UUID.randomUUID().toString())
 			.name("템플스테이")
 			.category(ProgramCategory.TEMPLE_STAY)
-			.nights(1)
 			.adultPrice(30000)
 			.youthPrice(20000)
 			.rules("이용규칙")

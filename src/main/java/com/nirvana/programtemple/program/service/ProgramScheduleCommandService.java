@@ -57,7 +57,6 @@ public class ProgramScheduleCommandService {
 		ProgramSchedule schedule = request.toEntity(program, operatorUuid.toString());
 		validateNotPast(schedule.getSlot());
 		validateInProgramPeriod(program, schedule.getSlot());
-		validateNightsMatchProgram(program, schedule.getSlot().nights());
 		validateSlotAvailable(program, schedule.getSlotLock());
 		capacityValidator.validate(program.getTempleUuid(), List.of(schedule));
 		ProgramSchedule saved = scheduleRepository.save(schedule);
@@ -72,7 +71,6 @@ public class ProgramScheduleCommandService {
 		CreateRecurringSchedulesRequest request, UUID operatorUuid) {
 		Program program = programReader.getProgram(programUuid);
 		checkPermission(program, operatorUuid, OperatorAction.SCHEDULE_CREATE);
-		validateNightsMatchProgram(program, request.nights());
 		List<LocalDate> startDates = request.startDates();
 		if (startDates.size() > CreateRecurringSchedulesRequest.MAX_OCCURRENCES) {
 			throw new BusinessException(ProgramErrorCode.TOO_MANY_RECURRING_SCHEDULES);
@@ -119,7 +117,6 @@ public class ProgramScheduleCommandService {
 		if (!newSlot.equals(schedule.getSlot())) {
 			validateNotPast(newSlot);
 			validateInProgramPeriod(program, newSlot);
-			validateNightsMatchProgram(program, newSlot.nights());
 		}
 		if (!newSlot.toSlotLock().equals(schedule.getSlotLock())) {
 			validateSlotAvailable(program, newSlot.toSlotLock());
@@ -228,13 +225,6 @@ public class ProgramScheduleCommandService {
 		boolean capacityReduced = newCapacity != null && newCapacity < schedule.getMaxCapacity();
 		if ((dateChanged || capacityReduced) && bookingClient.hasBookings(scheduleUuid)) {
 			throw new BusinessException(ProgramErrorCode.SCHEDULE_HAS_BOOKINGS);
-		}
-	}
-
-	// 회차의 박수는 프로그램의 박수와 같아야 한다 (PRG-S-004, 12/10 결정: 유형이 아니라 프로그램 박수 기준)
-	private void validateNightsMatchProgram(Program program, long nights) {
-		if (nights != program.getNights()) {
-			throw new BusinessException(ProgramErrorCode.SCHEDULE_NIGHTS_MISMATCH);
 		}
 	}
 
