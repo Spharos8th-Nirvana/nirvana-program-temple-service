@@ -61,12 +61,14 @@ nirvana:
   # Member 에 운영자 소속이 채워진 뒤에 켠다 (켜고 소속이 없으면 모두 거부된다)
   member:
     authorization-enabled: ${MEMBER_AUTHORIZATION_ENABLED:false}
-    base-url: ${MEMBER_SERVICE_URL:http://member-service:8082}
+    # 비워 두면 Eureka 에서 member-service 를 찾는다 (#125)
+    base-url: ${MEMBER_SERVICE_URL:}
 
   # 예약 사용 여부 확인을 예약 서비스 내부 API 로 한다. 끄면 임시 구현(항상 "예약 없음")을 쓴다
   booking:
     usage-check-enabled: ${BOOKING_USAGE_CHECK_ENABLED:false}
-    base-url: ${BOOKING_SERVICE_URL:http://booking-payment-service:8083}
+    # 비워 두면 Eureka 에서 booking-payment-service 를 찾는다 (#125)
+    base-url: ${BOOKING_SERVICE_URL:}
 
 eureka:
   client:
