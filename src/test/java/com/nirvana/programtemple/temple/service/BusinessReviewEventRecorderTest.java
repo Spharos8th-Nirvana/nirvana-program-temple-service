@@ -91,6 +91,22 @@ class BusinessReviewEventRecorderTest {
 		assertThat(payload.get("approvalUuid").asText()).isEqualTo(request.getUuid());
 	}
 
+	@Test
+	void recordSubmissionFailed_savesApplicationKeyedEventWithReasonCode() throws Exception {
+		String applicationUuid = UUID.randomUUID().toString();
+
+		recorder.recordSubmissionFailed(applicationUuid, OPERATOR_UUID, "OPERATOR_ALREADY_APPROVED");
+
+		TempleOutboxEvent event = saved();
+		assertThat(event.getEventType()).isEqualTo("OwnerReviewSubmissionFailed");
+		assertThat(event.getAggregateType()).isEqualTo("OWNER_APPLICATION");
+		assertThat(event.getAggregateUuid()).isEqualTo(applicationUuid);
+		JsonNode payload = objectMapper.readTree(event.getPayload()).get("payload");
+		assertThat(payload.get("applicationUuid").asText()).isEqualTo(applicationUuid);
+		assertThat(payload.get("operatorUuid").asText()).isEqualTo(OPERATOR_UUID);
+		assertThat(payload.get("reasonCode").asText()).isEqualTo("OPERATOR_ALREADY_APPROVED");
+	}
+
 	private TempleOutboxEvent saved() {
 		ArgumentCaptor<TempleOutboxEvent> captor = ArgumentCaptor.forClass(TempleOutboxEvent.class);
 		verify(outboxRepository).save(captor.capture());
