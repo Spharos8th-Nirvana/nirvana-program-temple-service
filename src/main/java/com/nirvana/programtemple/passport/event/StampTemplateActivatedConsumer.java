@@ -4,6 +4,9 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
+import com.nirvana.programtemple.common.event.EventEnvelope;
+import com.nirvana.programtemple.common.event.EventEnvelopeReader;
+import com.nirvana.programtemple.common.event.InvalidEventException;
 import com.nirvana.programtemple.passport.service.StampTemplateReferenceCommandService;
 
 import lombok.RequiredArgsConstructor;
