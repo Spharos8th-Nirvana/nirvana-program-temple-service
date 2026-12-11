@@ -1,4 +1,4 @@
-package com.nirvana.programtemple.passport.config;
+package com.nirvana.programtemple.common.config;
 
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
@@ -11,7 +11,7 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.KafkaUtils;
 import org.springframework.util.backoff.ExponentialBackOff;
 
-import com.nirvana.programtemple.passport.event.InvalidEventException;
+import com.nirvana.programtemple.common.event.InvalidEventException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -22,7 +22,7 @@ import lombok.extern.slf4j.Slf4j;
 // Spring Boot 가 이 CommonErrorHandler 빈을 모든 @KafkaListener 에 붙인다
 @Slf4j
 @Configuration(proxyBeanMethods = false)
-public class PassportKafkaErrorHandlingConfig {
+public class KafkaErrorHandlingConfig {
 
 	static final String DEAD_LETTER_TOPIC_PREFIX = "nirvana.dlt.";
 	private static final long INITIAL_INTERVAL_MS = 1_000;
@@ -38,7 +38,7 @@ public class PassportKafkaErrorHandlingConfig {
 	}
 
 	// 소비 그룹 이름으로 DLT 이름을 만든다. 예: passport-booking-completion → nirvana.dlt.passport-booking-completion
-	static String deadLetterTopic(String groupId) {
+	public static String deadLetterTopic(String groupId) {
 		return DEAD_LETTER_TOPIC_PREFIX + groupId;
 	}
 

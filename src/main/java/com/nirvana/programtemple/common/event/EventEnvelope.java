@@ -1,4 +1,4 @@
-package com.nirvana.programtemple.passport.event;
+package com.nirvana.programtemple.common.event;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
