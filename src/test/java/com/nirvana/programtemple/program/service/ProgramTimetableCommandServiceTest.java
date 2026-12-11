@@ -74,7 +74,7 @@ class ProgramTimetableCommandServiceTest {
 			new ReplaceProgramTimetablesRequest(List.of(item(2, 5), item(1, 18), item(1, 5))), OPERATOR_UUID);
 
 		InOrder order = inOrder(timetableRepository);
-		order.verify(timetableRepository).deleteCommonByProgram(program);
+		order.verify(timetableRepository).deleteCommonByProgramId(program.getId());
 		order.verify(timetableRepository).saveAll(anyList());
 		assertThat(response).extracting(ProgramTimetableResponse::dayNo).containsExactly(1, 1, 2);
 		assertThat(response).extracting(ProgramTimetableResponse::startTime)
@@ -89,7 +89,7 @@ class ProgramTimetableCommandServiceTest {
 		List<ProgramTimetableResponse> response = timetableCommandService.replaceTimetables(UUID.randomUUID(),
 			new ReplaceProgramTimetablesRequest(List.of()), OPERATOR_UUID);
 
-		verify(timetableRepository).deleteCommonByProgram(program);
+		verify(timetableRepository).deleteCommonByProgramId(program.getId());
 		assertThat(response).isEmpty();
 	}
 
@@ -101,7 +101,7 @@ class ProgramTimetableCommandServiceTest {
 
 		assertErrorCode(() -> timetableCommandService.replaceTimetables(UUID.randomUUID(),
 			new ReplaceProgramTimetablesRequest(items), OPERATOR_UUID), ProgramErrorCode.INVALID_TIMETABLE);
-		verify(timetableRepository, never()).deleteCommonByProgram(any());
+		verify(timetableRepository, never()).deleteCommonByProgramId(any());
 	}
 
 	@Test
@@ -111,7 +111,7 @@ class ProgramTimetableCommandServiceTest {
 		assertErrorCode(() -> timetableCommandService.replaceTimetables(UUID.randomUUID(),
 			new ReplaceProgramTimetablesRequest(List.of(item(3, 5))), OPERATOR_UUID),
 			ProgramErrorCode.INVALID_TIMETABLE);
-		verify(timetableRepository, never()).deleteCommonByProgram(any());
+		verify(timetableRepository, never()).deleteCommonByProgramId(any());
 	}
 
 	@Test
@@ -122,7 +122,7 @@ class ProgramTimetableCommandServiceTest {
 
 		assertErrorCode(() -> timetableCommandService.replaceTimetables(UUID.randomUUID(),
 			new ReplaceProgramTimetablesRequest(List.of(item(1, 5))), OPERATOR_UUID), CommonErrorCode.FORBIDDEN);
-		verify(timetableRepository, never()).deleteCommonByProgram(any());
+		verify(timetableRepository, never()).deleteCommonByProgramId(any());
 	}
 
 	private static Item item(int dayNo, int startHour) {
