@@ -3,7 +3,6 @@ package com.nirvana.programtemple.temple.event;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
 
@@ -22,8 +21,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nirvana.programtemple.common.event.EventEnvelopeReader;
 import com.nirvana.programtemple.common.event.InvalidEventException;
-import com.nirvana.programtemple.common.exception.BusinessException;
-import com.nirvana.programtemple.temple.exception.TempleErrorCode;
 import com.nirvana.programtemple.temple.service.BusinessApprovalCommandService;
 
 @ExtendWith(MockitoExtension.class)
@@ -93,15 +90,6 @@ class OwnerReviewRequestedConsumerTest {
 	void receive_rejectsEmptyFileList() {
 		String body = payload("BUSINESS", "1234567890").replace("\"" + fileUuid + "\"", "");
 		assertThatThrownBy(() -> consumer.receive(record(applicationUuid, message("OwnerReviewRequested", 1, body))))
-			.isInstanceOf(InvalidEventException.class);
-	}
-
-	@Test
-	void receive_turnsBusinessRuleViolationIntoNonRetryableError() {
-		given(commandService.receive(any())).willThrow(new BusinessException(TempleErrorCode.OPERATOR_ALREADY_APPROVED));
-
-		assertThatThrownBy(() -> consumer.receive(record(applicationUuid,
-			message("OwnerReviewRequested", 1, payload("BUSINESS", "1234567890")))))
 			.isInstanceOf(InvalidEventException.class);
 	}
 

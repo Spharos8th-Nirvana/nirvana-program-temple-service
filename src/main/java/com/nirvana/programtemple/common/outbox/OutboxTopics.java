@@ -27,6 +27,7 @@ public final class OutboxTopics {
 		Map.entry("BusinessRejected", "nirvana.temple.business-review-decided"),
 		// 운영자 가입 심사 접수 결과. Auth 가 applicationUuid 키로 받는다
 		Map.entry("OwnerReviewSubmitted", "nirvana.temple.owner-review-submission-result"),
+		Map.entry("OwnerReviewSubmissionFailed", "nirvana.temple.owner-review-submission-result"),
 		// [임의] 27번 환불 규정 변경은 통합본에 토픽이 아직 없다
 		Map.entry("CancellationPolicyActivated", "nirvana.temple.cancellation-policy-activated"),
 		// [임의] 스탬프 도안 활성화는 통합본에 없다. passport 가 도안 사본을 만든다 (#27)
