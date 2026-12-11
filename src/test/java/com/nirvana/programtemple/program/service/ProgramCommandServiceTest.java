@@ -167,7 +167,7 @@ class ProgramCommandServiceTest {
 
 		verify(bookingClient, never()).hasProgramBookingHistory(any());
 		verify(eventRecorder).recordProgramStatusChanged(program);
-		verify(timetableRepository).deleteAllByProgram(program);
+		verify(timetableRepository).deleteAllByProgramId(program.getId());
 		verify(imageCommandService).detachAll(program, OPERATOR_UUID);
 		verify(programRepository).delete(program);
 		assertThat(program.getDeletedAt()).isNotNull();

@@ -3,6 +3,7 @@ package com.nirvana.programtemple.common.authorization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -13,11 +14,13 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import com.nirvana.programtemple.common.client.InternalServiceAddress;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.CommonErrorCode;
 
@@ -32,9 +35,10 @@ class MemberOperatorPermissionCheckerTest {
 
 	@BeforeEach
 	void setUp() {
-		RestClient.Builder builder = RestClient.builder().baseUrl("http://member");
+		RestClient.Builder builder = RestClient.builder();
 		server = MockRestServiceServer.bindTo(builder).build();
-		checker = new MemberOperatorPermissionChecker(builder.build());
+		checker = new MemberOperatorPermissionChecker(builder.build(),
+			new InternalServiceAddress("member-service", "http://member", mock(LoadBalancerClient.class)));
 	}
 
 	@Test

@@ -43,7 +43,7 @@ public class ProgramTimetableCommandService {
 		List<ProgramTimetable> timetables = request.items().stream()
 			.map(item -> item.toEntity(program, operatorUuid.toString()))
 			.toList();
-		timetableRepository.deleteCommonByProgram(program);
+		timetableRepository.deleteCommonByProgramId(program.getId());
 		return ProgramTimetableResponse.listOf(timetableRepository.saveAll(timetables));
 	}
 }

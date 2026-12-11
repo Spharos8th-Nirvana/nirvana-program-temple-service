@@ -12,7 +12,7 @@ import com.nirvana.programtemple.program.entity.ProgramStatus;
 import jakarta.validation.constraints.Size;
 
 // 관리자 프로그램 목록 조건 (와이어프레임 관리자 5. 프로그램 관리)
-// ?templeUuid=...&status=SUSPENDED&category=DAY&keyword=봉은&adminSuspended=true
+// ?templeUuid=...&status=SUSPENDED&category=TEMPLE_STAY&keyword=봉은&adminSuspended=true
 // - keyword: 프로그램명 또는 사찰명 부분 일치
 // - adminSuspended: 관리자 운영 중지 여부
 public record AdminProgramSearchRequest(

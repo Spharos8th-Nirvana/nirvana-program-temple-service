@@ -117,7 +117,7 @@ public class ProgramCommandService {
 			program.markDeleted(operatorUuid.toString());
 			programRepository.flush();
 			eventRecorder.recordProgramStatusChanged(program);
-			timetableRepository.deleteAllByProgram(program);
+			timetableRepository.deleteAllByProgramId(program.getId());
 			imageCommandService.detachAll(program, operatorUuid);
 			programRepository.delete(program);
 			return;
