@@ -79,6 +79,13 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# 모니터링: 헬스체크와 Prometheus 메트릭만 웹으로 연다 (#131)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
 ---
 spring:
   config:
