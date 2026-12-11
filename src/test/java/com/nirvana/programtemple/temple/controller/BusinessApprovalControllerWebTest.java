@@ -2,7 +2,6 @@ package com.nirvana.programtemple.temple.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,14 +22,12 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import com.nirvana.internalauth.AccountType;
 import com.nirvana.programtemple.common.auth.InternalAuthTestSupport;
 import com.nirvana.programtemple.common.exception.GlobalExceptionHandler;
-import com.nirvana.programtemple.temple.dto.response.OperatorReviewIntakeResponse;
 import com.nirvana.programtemple.temple.service.BusinessApprovalCommandService;
 import com.nirvana.programtemple.temple.service.BusinessApprovalQueryService;
 
 class BusinessApprovalControllerWebTest {
 
 	private static final String OPERATOR_PATH = "/api/v1/temples/approval-requests";
-	private static final String INTERNAL_PATH = "/internal/v1/operator-reviews";
 	private static final String ADMIN_PATH = "/api/v1/admin/temples/approval-requests";
 
 	private final BusinessApprovalCommandService commandService = mock(BusinessApprovalCommandService.class);
@@ -43,38 +40,13 @@ class BusinessApprovalControllerWebTest {
 		validator.afterPropertiesSet();
 		mockMvc = MockMvcBuilders
 			.standaloneSetup(new OperatorBusinessApprovalController(queryService),
-				new AdminBusinessApprovalController(commandService, queryService),
-				new InternalOperatorReviewController(commandService))
+				new AdminBusinessApprovalController(commandService, queryService))
 			.setControllerAdvice(new GlobalExceptionHandler())
 			.addFilters(InternalAuthTestSupport.filter(GlobalExceptionHandler.class))
 			.addInterceptors(InternalAuthTestSupport.accountTypeInterceptor())
 			.setCustomArgumentResolvers(InternalAuthTestSupport.loginAccountResolver())
 			.setValidator(validator)
 			.build();
-	}
-
-	@Test
-	void receive_withValidRequest_returnsApprovalRequestUuid() throws Exception {
-		UUID approvalRequestUuid = UUID.randomUUID();
-		given(commandService.receive(any())).willReturn(new OperatorReviewIntakeResponse(approvalRequestUuid));
-
-		mockMvc.perform(post(INTERNAL_PATH)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(intakeBody("1234567890")))
-			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.success").value(true))
-			.andExpect(jsonPath("$.data.approvalRequestUuid").value(approvalRequestUuid.toString()));
-	}
-
-	@Test
-	void receive_withHyphenatedNumber_returns400() throws Exception {
-		mockMvc.perform(post(INTERNAL_PATH)
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(intakeBody("123-45-67890")))
-			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.error.details[0].field").value("registrationNumber"))
-			.andExpect(jsonPath("$.error.details[0].reason").value("하이픈 없이 숫자 10자리로 입력해주세요."));
-		verifyNoInteractions(commandService);
 	}
 
 	@Test
@@ -122,12 +94,5 @@ class BusinessApprovalControllerWebTest {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
 		verifyNoInteractions(queryService);
-	}
-
-	private static String intakeBody(String registrationNumber) {
-		return """
-			{"operatorUuid":"%s","registrationType":"BUSINESS","registrationNumber":"%s","businessName":"테스트 사찰",
-			 "representativeName":"홍길동","openingDate":"2020-01-01"}
-			""".formatted(UUID.randomUUID(), registrationNumber);
 	}
 }
