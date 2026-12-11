@@ -2,13 +2,16 @@ package com.nirvana.programtemple.temple.entity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Objects;
+import java.util.List;
 import java.util.UUID;
 
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.persistence.ColumnTypes;
 import com.nirvana.programtemple.common.time.UtcDateTimes;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,6 +47,10 @@ public class BusinessApprovalRequest {
 	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
 	private String uuid;
 
+	// Auth 가입 신청 번호. 같은 신청을 두 번 접수하지 않게 하는 키다 (UNIQUE). 옛 신청은 null
+	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
+	private String applicationUuid;
+
 	@Column(columnDefinition = ColumnTypes.UUID, updatable = false)
 	private String operatorUuid;
 
@@ -61,8 +68,14 @@ public class BusinessApprovalRequest {
 	@Enumerated(EnumType.STRING)
 	private ApiFailureType apiFailureType;
 
+	// 대표 증빙 파일(fileUuids 의 첫 번째). 관리자 화면 호환용으로 남겨 둔다
 	@Column(columnDefinition = ColumnTypes.UUID)
 	private String certificateMediaUuid;
+
+	// 증빙 파일 1~5개. 옛 신청은 null
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(columnDefinition = "JSON")
+	private List<String> fileUuids;
 
 	@Enumerated(EnumType.STRING)
 	private ApprovalStatus status;
@@ -80,10 +93,11 @@ public class BusinessApprovalRequest {
 	private LocalDateTime updatedAt;
 
 	@Builder
-	private BusinessApprovalRequest(String operatorUuid, RegistrationType registrationType,
+	private BusinessApprovalRequest(String applicationUuid, String operatorUuid, RegistrationType registrationType,
 		String registrationNumber, String businessName, String representativeName, LocalDate openingDate,
-		String certificateMediaUuid) {
+		String certificateMediaUuid, List<String> fileUuids) {
 		this.uuid = UUID.randomUUID().toString();
+		this.applicationUuid = applicationUuid;
 		this.operatorUuid = operatorUuid;
 		this.registrationType = registrationType;
 		this.registrationNumber = registrationNumber;
@@ -91,19 +105,9 @@ public class BusinessApprovalRequest {
 		this.representativeName = representativeName;
 		this.openingDate = openingDate;
 		this.certificateMediaUuid = certificateMediaUuid;
+		this.fileUuids = fileUuids;
 		this.apiFailureType = MANUAL_ONLY;
 		this.status = ApprovalStatus.PENDING;
-	}
-
-	// Auth 가 같은 가입 신청을 다시 보냈는지 판단한다 (신청 내용이 모두 같으면 true)
-	public boolean hasSameApplicationAs(BusinessApprovalRequest other) {
-		return Objects.equals(operatorUuid, other.operatorUuid)
-			&& registrationType == other.registrationType
-			&& Objects.equals(registrationNumber, other.registrationNumber)
-			&& Objects.equals(businessName, other.businessName)
-			&& Objects.equals(representativeName, other.representativeName)
-			&& Objects.equals(openingDate, other.openingDate)
-			&& Objects.equals(certificateMediaUuid, other.certificateMediaUuid);
 	}
 
 	public void approve(String reviewerUuid) {

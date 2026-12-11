@@ -25,6 +25,9 @@ public interface BusinessApprovalRequestRepository extends JpaRepository<Busines
 	@Query("SELECT r FROM BusinessApprovalRequest r WHERE r.uuid = :uuid")
 	Optional<BusinessApprovalRequest> findForReviewByUuid(@Param("uuid") String uuid);
 
+	// 같은 가입 신청이 다시 오면 처음 접수한 건을 찾는다
+	Optional<BusinessApprovalRequest> findByApplicationUuid(String applicationUuid);
+
 	boolean existsByOperatorUuidAndStatus(String operatorUuid, ApprovalStatus status);
 
 	boolean existsByRegistrationTypeAndRegistrationNumberAndStatus(RegistrationType registrationType,

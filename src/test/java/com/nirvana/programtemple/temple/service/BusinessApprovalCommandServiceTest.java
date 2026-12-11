@@ -6,9 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,14 +20,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.nirvana.programtemple.common.exception.BusinessException;
 import com.nirvana.programtemple.common.exception.ErrorCode;
 import com.nirvana.programtemple.temple.dto.request.RejectBusinessApprovalRequest;
-import com.nirvana.programtemple.temple.dto.request.OperatorReviewIntakeRequest;
-import com.nirvana.programtemple.temple.client.MediaAttachability;
-import com.nirvana.programtemple.temple.client.MediaClient;
 import com.nirvana.programtemple.temple.dto.response.BusinessApprovalResponse;
-import com.nirvana.programtemple.temple.dto.response.OperatorReviewIntakeResponse;
 import com.nirvana.programtemple.temple.entity.ApprovalStatus;
 import com.nirvana.programtemple.temple.entity.BusinessApprovalRequest;
 import com.nirvana.programtemple.temple.entity.RegistrationType;
+import com.nirvana.programtemple.temple.event.OwnerReviewRequestedPayload;
 import com.nirvana.programtemple.temple.exception.TempleErrorCode;
 import com.nirvana.programtemple.temple.repository.BusinessApprovalRequestRepository;
 
@@ -39,6 +34,9 @@ class BusinessApprovalCommandServiceTest {
 	private static final UUID OPERATOR_UUID = UUID.randomUUID();
 	private static final UUID ADMIN_UUID = UUID.randomUUID();
 	private static final UUID REQUEST_UUID = UUID.randomUUID();
+	private static final UUID APPLICATION_UUID = UUID.randomUUID();
+	private static final UUID FILE_UUID = UUID.randomUUID();
+	private static final UUID FILE_UUID_2 = UUID.randomUUID();
 
 	@Mock
 	private BusinessApprovalRequestRepository approvalRequestRepository;
@@ -49,89 +47,47 @@ class BusinessApprovalCommandServiceTest {
 	@Mock
 	private BusinessReviewEventRecorder reviewEventRecorder;
 
-	@Mock
-	private MediaClient mediaClient;
-
 	@InjectMocks
 	private BusinessApprovalCommandService commandService;
 
 	@Test
-	void receive_savesPendingRequest() {
+	void receive_savesPendingRequestAndRecordsSubmitted() {
 		given(approvalRequestRepository.save(any(BusinessApprovalRequest.class)))
 			.willAnswer(invocation -> invocation.getArgument(0));
 
-		OperatorReviewIntakeResponse response = commandService.receive(intakeRequest("테스트 사찰"));
+		BusinessApprovalRequest saved = commandService.receive(payload("테스트 사찰"));
 
-		assertThat(response.approvalRequestUuid()).isNotNull();
-		verify(approvalRequestRepository).save(any(BusinessApprovalRequest.class));
+		assertThat(saved.getStatus()).isEqualTo(ApprovalStatus.PENDING);
+		assertThat(saved.getApplicationUuid()).isEqualTo(APPLICATION_UUID.toString());
+		assertThat(saved.getFileUuids()).containsExactly(FILE_UUID.toString(), FILE_UUID_2.toString());
+		assertThat(saved.getCertificateMediaUuid()).isEqualTo(FILE_UUID.toString());
+		verify(reviewEventRecorder).recordSubmitted(saved);
 	}
 
 	@Test
-	void receive_withCertificate_checksMediaWithOperatorAsOwner() {
-		UUID mediaUuid = UUID.randomUUID();
-		given(mediaClient.checkAttachable(OPERATOR_UUID, List.of(mediaUuid)))
-			.willReturn(new MediaAttachability(true, List.of(new MediaAttachability.Item(mediaUuid, true, null))));
-		given(approvalRequestRepository.save(any(BusinessApprovalRequest.class)))
-			.willAnswer(invocation -> invocation.getArgument(0));
+	void receive_sameApplicationAgain_recordsSubmittedForExistingWithoutSaving() {
+		BusinessApprovalRequest existing = payload("테스트 사찰").toEntity();
+		given(approvalRequestRepository.findByApplicationUuid(APPLICATION_UUID.toString()))
+			.willReturn(Optional.of(existing));
 
-		commandService.receive(intakeRequestWithCertificate(mediaUuid));
+		BusinessApprovalRequest result = commandService.receive(payload("테스트 사찰"));
 
-		verify(approvalRequestRepository).save(any(BusinessApprovalRequest.class));
-	}
-
-	@Test
-	void receive_withUnattachableCertificate_isRejected() {
-		UUID mediaUuid = UUID.randomUUID();
-		given(mediaClient.checkAttachable(OPERATOR_UUID, List.of(mediaUuid))).willReturn(new MediaAttachability(
-			false, List.of(new MediaAttachability.Item(mediaUuid, false, "MEDIA_NOT_OWNED"))));
-
-		assertErrorCode(() -> commandService.receive(intakeRequestWithCertificate(mediaUuid)),
-			TempleErrorCode.CERTIFICATE_MEDIA_NOT_ATTACHABLE);
+		assertThat(result).isSameAs(existing);
 		verify(approvalRequestRepository, never()).save(any());
+		verify(reviewEventRecorder).recordSubmitted(existing);
 	}
 
 	@Test
-	void receive_whenMediaIsDown_isRejectedWithoutSaving() {
-		UUID mediaUuid = UUID.randomUUID();
-		given(mediaClient.checkAttachable(any(), any()))
-			.willThrow(new BusinessException(TempleErrorCode.MEDIA_SERVICE_UNAVAILABLE));
+	void receive_differentApplicationWhilePending_isRejected() {
+		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
+			ApprovalStatus.APPROVED)).willReturn(false);
+		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
+			ApprovalStatus.PENDING)).willReturn(true);
 
-		assertErrorCode(() -> commandService.receive(intakeRequestWithCertificate(mediaUuid)),
-			TempleErrorCode.MEDIA_SERVICE_UNAVAILABLE);
+		assertErrorCode(() -> commandService.receive(payload("테스트 사찰")),
+			TempleErrorCode.APPROVAL_REQUEST_ALREADY_PENDING);
 		verify(approvalRequestRepository, never()).save(any());
-	}
-
-	@Test
-	void receive_withoutCertificate_doesNotCallMedia() {
-		given(approvalRequestRepository.save(any(BusinessApprovalRequest.class)))
-			.willAnswer(invocation -> invocation.getArgument(0));
-
-		commandService.receive(intakeRequest("테스트 사찰"));
-
-		verifyNoInteractions(mediaClient);
-	}
-
-	@Test
-	void receive_samePendingApplication_returnsExistingRequestWithoutSaving() {
-		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
-		given(approvalRequestRepository.findFirstByOperatorUuidAndStatusOrderByIdDesc(OPERATOR_UUID.toString(),
-			ApprovalStatus.PENDING)).willReturn(Optional.of(pending));
-
-		OperatorReviewIntakeResponse response = commandService.receive(intakeRequest("테스트 사찰"));
-
-		assertThat(response.approvalRequestUuid()).hasToString(pending.getUuid());
-		verify(approvalRequestRepository, never()).save(any());
-	}
-
-	@Test
-	void receive_differentPendingApplication_isConflict() {
-		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
-		given(approvalRequestRepository.findFirstByOperatorUuidAndStatusOrderByIdDesc(OPERATOR_UUID.toString(),
-			ApprovalStatus.PENDING)).willReturn(Optional.of(pending));
-
-		assertErrorCode(() -> commandService.receive(intakeRequest("다른 상호")),
-			TempleErrorCode.APPROVAL_REQUEST_CONTENT_CONFLICT);
-		verify(approvalRequestRepository, never()).save(any());
+		verify(reviewEventRecorder, never()).recordSubmitted(any());
 	}
 
 	@Test
@@ -139,7 +95,7 @@ class BusinessApprovalCommandServiceTest {
 		given(approvalRequestRepository.existsByOperatorUuidAndStatus(OPERATOR_UUID.toString(),
 			ApprovalStatus.APPROVED)).willReturn(true);
 
-		assertErrorCode(() -> commandService.receive(intakeRequest("테스트 사찰")),
+		assertErrorCode(() -> commandService.receive(payload("테스트 사찰")),
 			TempleErrorCode.OPERATOR_ALREADY_APPROVED);
 		verify(approvalRequestRepository, never()).save(any());
 	}
@@ -149,13 +105,13 @@ class BusinessApprovalCommandServiceTest {
 		given(approvalRequestRepository.existsByRegistrationTypeAndRegistrationNumberAndStatus(
 			RegistrationType.BUSINESS, "1234567890", ApprovalStatus.APPROVED)).willReturn(true);
 
-		assertErrorCode(() -> commandService.receive(intakeRequest("테스트 사찰")),
+		assertErrorCode(() -> commandService.receive(payload("테스트 사찰")),
 			TempleErrorCode.BUSINESS_ALREADY_APPROVED);
 	}
 
 	@Test
 	void approve_savesApprovedEvent() {
-		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
+		BusinessApprovalRequest pending = payload("테스트 사찰").toEntity();
 		given(approvalReader.getForReview(REQUEST_UUID)).willReturn(pending);
 
 		BusinessApprovalResponse response = commandService.approve(REQUEST_UUID, ADMIN_UUID);
@@ -167,7 +123,7 @@ class BusinessApprovalCommandServiceTest {
 
 	@Test
 	void reject_savesRejectedEvent() {
-		BusinessApprovalRequest pending = intakeRequest("테스트 사찰").toEntity();
+		BusinessApprovalRequest pending = payload("테스트 사찰").toEntity();
 		given(approvalReader.getForReview(REQUEST_UUID)).willReturn(pending);
 
 		BusinessApprovalResponse response = commandService.reject(REQUEST_UUID,
@@ -179,14 +135,10 @@ class BusinessApprovalCommandServiceTest {
 		verify(reviewEventRecorder, never()).recordApproved(any());
 	}
 
-	private static OperatorReviewIntakeRequest intakeRequestWithCertificate(UUID mediaUuid) {
-		return new OperatorReviewIntakeRequest(OPERATOR_UUID, RegistrationType.BUSINESS, "1234567890", "테스트 사찰",
-			"홍길동", LocalDate.of(2020, 1, 1), mediaUuid);
-	}
-
-	private static OperatorReviewIntakeRequest intakeRequest(String businessName) {
-		return new OperatorReviewIntakeRequest(OPERATOR_UUID, RegistrationType.BUSINESS, "1234567890", businessName,
-			"홍길동", LocalDate.of(2020, 1, 1), null);
+	private static OwnerReviewRequestedPayload payload(String businessName) {
+		return new OwnerReviewRequestedPayload(APPLICATION_UUID.toString(), OPERATOR_UUID.toString(), "BUSINESS",
+			"1234567890", businessName, "홍길동", "2020-01-01",
+			List.of(FILE_UUID.toString(), FILE_UUID_2.toString()));
 	}
 
 	private static void assertErrorCode(Runnable action, ErrorCode expected) {

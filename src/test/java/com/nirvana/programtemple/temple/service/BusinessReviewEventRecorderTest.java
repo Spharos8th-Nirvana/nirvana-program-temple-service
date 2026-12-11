@@ -71,6 +71,26 @@ class BusinessReviewEventRecorderTest {
 		assertThat(payload.get("decidedAt").asText()).endsWith("Z");
 	}
 
+	@Test
+	void recordSubmitted_savesApplicationKeyedEventWithApprovalUuid() throws Exception {
+		String applicationUuid = UUID.randomUUID().toString();
+		BusinessApprovalRequest request = BusinessApprovalRequest.builder()
+			.applicationUuid(applicationUuid).operatorUuid(OPERATOR_UUID).registrationType(RegistrationType.BUSINESS)
+			.registrationNumber("1234567890").businessName("테스트 사찰").representativeName("홍길동")
+			.openingDate(LocalDate.of(2020, 1, 1)).build();
+
+		recorder.recordSubmitted(request);
+
+		TempleOutboxEvent event = saved();
+		assertThat(event.getEventType()).isEqualTo("OwnerReviewSubmitted");
+		assertThat(event.getAggregateType()).isEqualTo("OWNER_APPLICATION");
+		assertThat(event.getAggregateUuid()).isEqualTo(applicationUuid);
+		JsonNode payload = objectMapper.readTree(event.getPayload()).get("payload");
+		assertThat(payload.get("applicationUuid").asText()).isEqualTo(applicationUuid);
+		assertThat(payload.get("operatorUuid").asText()).isEqualTo(OPERATOR_UUID);
+		assertThat(payload.get("approvalUuid").asText()).isEqualTo(request.getUuid());
+	}
+
 	private TempleOutboxEvent saved() {
 		ArgumentCaptor<TempleOutboxEvent> captor = ArgumentCaptor.forClass(TempleOutboxEvent.class);
 		verify(outboxRepository).save(captor.capture());
