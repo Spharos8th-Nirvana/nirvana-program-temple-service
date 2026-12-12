@@ -41,7 +41,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/programs")
 @RequiredArgsConstructor
-public class OperatorProgramController {
+public class OperatorProgramController implements OperatorProgramApi {
 
 	private final ProgramCommandService programCommandService;
 	private final ProgramTimetableCommandService timetableCommandService;

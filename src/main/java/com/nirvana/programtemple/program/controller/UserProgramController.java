@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/programs")
 @RequiredArgsConstructor
-public class UserProgramController {
+public class UserProgramController implements UserProgramApi {
 
 	private final ProgramQueryService programQueryService;
 
