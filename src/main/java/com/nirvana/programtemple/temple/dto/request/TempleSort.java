@@ -17,4 +17,9 @@ public enum TempleSort {
 	public static final TempleSort DEFAULT = NAME_ASC;
 
 	private final Sort sort;
+
+	// 사찰명 내림차순인지 (커서 다음 조건의 비교 방향, #144)
+	public boolean nameDescending() {
+		return this == NAME_DESC;
+	}
 }
