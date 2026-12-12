@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/passports/me")
 @RequiredArgsConstructor
-public class UserPassportController {
+public class UserPassportController implements UserPassportApi {
 
 	private final PassportQueryService passportQueryService;
 
