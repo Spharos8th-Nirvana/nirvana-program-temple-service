@@ -1,6 +1,8 @@
 package com.nirvana.programtemple.passport.event;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.nirvana.programtemple.common.event.EventPayload;
+import com.nirvana.programtemple.common.event.InvalidEventException;
 
 // StampTemplateActivated (temple → passport). 사찰이 도안을 활성화할 때마다 오고, 현재 활성 도안을 담는다
 // [임의] 통합본에 없는 이벤트라 temple 의 StampDesignEventRecorder 와 맞춰 정했다

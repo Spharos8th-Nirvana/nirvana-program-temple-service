@@ -26,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/admin/programs/{programUuid}/schedules")
 @RequiredArgsConstructor
-public class AdminProgramScheduleController {
+public class AdminProgramScheduleController implements AdminProgramScheduleApi {
 
 	private final ProgramScheduleQueryService scheduleQueryService;
 

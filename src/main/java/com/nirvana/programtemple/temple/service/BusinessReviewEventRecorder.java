@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 public class BusinessReviewEventRecorder {
 
 	static final String AGGREGATE_TYPE = "OPERATOR";
+	static final String SUBMITTED_AGGREGATE_TYPE = "OWNER_APPLICATION";
 
 	private final OutboxMessageFactory messageFactory;
 	private final TempleOutboxEventRepository outboxRepository;
@@ -31,6 +32,25 @@ public class BusinessReviewEventRecorder {
 
 	public void recordRejected(BusinessApprovalRequest request) {
 		record(request, "BusinessRejected", request.getRejectReason());
+	}
+
+	// 심사 접수 결과(OwnerReviewSubmitted). Auth 가 applicationUuid 로 받으므로 Kafka 키는 가입 신청 번호다
+	public void recordSubmitted(BusinessApprovalRequest request) {
+		outboxRepository.save(new TempleOutboxEvent(messageFactory.create(
+			SUBMITTED_AGGREGATE_TYPE, request.getApplicationUuid(), "OwnerReviewSubmitted", fields(
+				"applicationUuid", request.getApplicationUuid(),
+				"operatorUuid", request.getOperatorUuid(),
+				"approvalUuid", request.getUuid()))));
+	}
+
+	// 심사 접수 실패(OwnerReviewSubmissionFailed). 접수 규칙에 어긋난 신청을 Auth 에 알린다. 키는 가입 신청 번호다
+	// 신청 행을 저장하지 않으므로 값은 받은 이벤트에서 가져온다. reasonCode 는 대문자·숫자·밑줄이다 (Auth 검사 형식)
+	public void recordSubmissionFailed(String applicationUuid, String operatorUuid, String reasonCode) {
+		outboxRepository.save(new TempleOutboxEvent(messageFactory.create(
+			SUBMITTED_AGGREGATE_TYPE, applicationUuid, "OwnerReviewSubmissionFailed", fields(
+				"applicationUuid", applicationUuid,
+				"operatorUuid", operatorUuid,
+				"reasonCode", reasonCode))));
 	}
 
 	// 승인이면 rejectReason 은 null 이다

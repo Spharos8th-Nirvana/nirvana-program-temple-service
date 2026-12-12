@@ -18,6 +18,8 @@ class OutboxTopicsTest {
 		"ProgramUpserted, nirvana.program.program-upserted",
 		"TempleUpserted, nirvana.temple.temple-upserted",
 		"StampTemplateActivated, nirvana.temple.stamp-template-activated",
+		"OwnerReviewSubmitted, nirvana.temple.owner-review-submission-result",
+		"OwnerReviewSubmissionFailed, nirvana.temple.owner-review-submission-result",
 		"MediaAttached, nirvana.media.media-lifecycle",
 		"MediaDetached, nirvana.media.media-lifecycle"
 	})

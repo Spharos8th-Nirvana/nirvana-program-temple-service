@@ -31,7 +31,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples/{templeUuid}/stamp-designs")
 @RequiredArgsConstructor
-public class OperatorStampDesignController {
+public class OperatorStampDesignController implements OperatorStampDesignApi {
 
 	private final StampDesignCommandService commandService;
 	private final StampDesignQueryService queryService;

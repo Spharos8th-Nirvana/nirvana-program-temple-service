@@ -17,7 +17,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/regions")
 @RequiredArgsConstructor
-public class RegionController {
+public class RegionController implements RegionApi {
 
 	private final RegionService regionService;
 

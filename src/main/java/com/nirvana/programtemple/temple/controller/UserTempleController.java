@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nirvana.internalauth.PublicAccess;
-import com.nirvana.programtemple.common.request.PageQuery;
+import com.nirvana.programtemple.common.request.CursorQuery;
 import com.nirvana.programtemple.common.response.ApiResponse;
-import com.nirvana.programtemple.common.response.PageResponse;
+import com.nirvana.programtemple.common.response.CursorResponse;
 import com.nirvana.programtemple.temple.dto.request.TempleSearchRequest;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleSummaryResponse;
@@ -25,15 +25,15 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples")
 @RequiredArgsConstructor
-public class UserTempleController {
+public class UserTempleController implements UserTempleApi {
 
 	private final TempleQueryService templeQueryService;
 
 	@GetMapping
-	public ApiResponse<PageResponse<TempleSummaryResponse>> listTemples(
+	public ApiResponse<CursorResponse<TempleSummaryResponse>> listTemples(
 		@Valid @ModelAttribute TempleSearchRequest condition,
-		@Valid @ModelAttribute PageQuery pageQuery) {
-		return ApiResponse.success(templeQueryService.listPublicTemples(condition, pageQuery));
+		@Valid @ModelAttribute CursorQuery cursorQuery) {
+		return ApiResponse.success(templeQueryService.listPublicTemples(condition, cursorQuery));
 	}
 
 	@GetMapping("/{templeUuid}")

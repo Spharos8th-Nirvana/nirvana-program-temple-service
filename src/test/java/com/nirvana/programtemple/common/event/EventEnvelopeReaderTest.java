@@ -1,4 +1,4 @@
-package com.nirvana.programtemple.passport.event;
+package com.nirvana.programtemple.common.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nirvana.internalauth.PublicAccess;
-import com.nirvana.programtemple.common.request.PageQuery;
+import com.nirvana.programtemple.common.request.CursorQuery;
 import com.nirvana.programtemple.common.response.ApiResponse;
-import com.nirvana.programtemple.common.response.PageResponse;
+import com.nirvana.programtemple.common.response.CursorResponse;
 import com.nirvana.programtemple.program.dto.request.ProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramDetailResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramSummaryResponse;
@@ -25,15 +25,15 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/programs")
 @RequiredArgsConstructor
-public class UserProgramController {
+public class UserProgramController implements UserProgramApi {
 
 	private final ProgramQueryService programQueryService;
 
 	@GetMapping
-	public ApiResponse<PageResponse<ProgramSummaryResponse>> listPrograms(
+	public ApiResponse<CursorResponse<ProgramSummaryResponse>> listPrograms(
 		@Valid @ModelAttribute ProgramSearchRequest condition,
-		@Valid @ModelAttribute PageQuery pageQuery) {
-		return ApiResponse.success(programQueryService.listOnSalePrograms(condition, pageQuery));
+		@Valid @ModelAttribute CursorQuery cursorQuery) {
+		return ApiResponse.success(programQueryService.listOnSalePrograms(condition, cursorQuery));
 	}
 
 	@GetMapping("/{programUuid}")

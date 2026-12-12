@@ -35,6 +35,12 @@ public final class ProgramSpecifications {
 		return (root, query, cb) -> root.get("status").in(statuses);
 	}
 
+	// 커서 다음: id 가 이 값보다 작은 프로그램 (최신 등록 순 목록, #144). null 이면 처음부터
+	public static Specification<Program> idLessThan(Long id) {
+		return id == null ? Specification.unrestricted()
+			: (root, query, cb) -> cb.lessThan(root.get("id"), id);
+	}
+
 	public static Specification<Program> templeUuidEquals(String templeUuid) {
 		return templeUuid == null ? Specification.unrestricted()
 			: (root, query, cb) -> cb.equal(root.get("templeUuid"), templeUuid);

@@ -34,7 +34,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/admin/temples")
 @RequiredArgsConstructor
-public class AdminTempleController {
+public class AdminTempleController implements AdminTempleApi {
 
 	private final TempleQueryService templeQueryService;
 	private final TempleCommandService templeCommandService;

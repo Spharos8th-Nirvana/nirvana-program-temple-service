@@ -1,6 +1,10 @@
 package com.nirvana.programtemple.temple.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
@@ -8,6 +12,7 @@ import java.lang.reflect.RecordComponent;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -16,16 +21,25 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
+import com.nirvana.programtemple.common.exception.BusinessException;
+import com.nirvana.programtemple.common.exception.CommonErrorCode;
+import com.nirvana.programtemple.common.request.CursorQuery;
+import com.nirvana.programtemple.common.response.CursorResponse;
+import com.nirvana.programtemple.temple.dto.request.TempleCursor;
+import com.nirvana.programtemple.temple.dto.request.TempleSearchRequest;
+import com.nirvana.programtemple.temple.dto.request.TempleSort;
 import com.nirvana.programtemple.temple.dto.response.MyTempleResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleSummaryResponse;
 import com.nirvana.programtemple.temple.entity.BusinessApprovalRequest;
 import com.nirvana.programtemple.temple.entity.RegistrationType;
 import com.nirvana.programtemple.temple.entity.Temple;
+import com.nirvana.programtemple.temple.entity.TempleStatus;
 import com.nirvana.programtemple.temple.repository.BusinessApprovalRequestRepository;
 import com.nirvana.programtemple.temple.repository.TempleRepository;
 
@@ -126,6 +140,38 @@ class TempleQueryServiceTest {
 
 	private static List<String> componentNames(Class<? extends Record> type) {
 		return Arrays.stream(type.getRecordComponents()).map(RecordComponent::getName).toList();
+	}
+
+	// #144: 커서의 이름·id 다음부터 size+1 건을 읽고, 남으면 마지막 사찰로 다음 커서를 만든다
+	@Test
+	void listPublicTemples_withCursor_readsAfterCursorAndReturnsNext() {
+		String cursor = new TempleCursor(TempleSort.NAME_DESC, "용주사", 3L, 20).encode();
+		Temple first = temple(null);
+		Temple second = temple(null);
+		ReflectionTestUtils.setField(second, "id", 9L);
+		given(templeRepository.searchTemplesAfter(eq("11"), isNull(), eq(TempleStatus.PUBLIC_STATUSES),
+			eq("용주사"), eq(3L), eq(true), any(Pageable.class))).willReturn(List.of(first, second));
+		given(imageReader.thumbnailUrlsOf(List.of(first))).willReturn(Map.of());
+
+		CursorResponse<TempleSummaryResponse> page = queryService.listPublicTemples(
+			new TempleSearchRequest("11", null, TempleSort.NAME_DESC), new CursorQuery(cursor, 1));
+
+		assertThat(page.content()).hasSize(1);
+		assertThat(page.hasNext()).isTrue();
+		assertThat(TempleCursor.decode(page.nextCursor(), TempleSort.NAME_DESC))
+			.isEqualTo(new TempleCursor(TempleSort.NAME_DESC, "테스트 사찰", 7L, 21));
+	}
+
+	// #144: 다른 정렬로 만든 커서는 위치가 맞지 않아 400
+	@Test
+	void listPublicTemples_cursorOfOtherSort_rejected() {
+		String cursor = new TempleCursor(TempleSort.NAME_ASC, "용주사", 3L, 20).encode();
+
+		assertThatThrownBy(() -> queryService.listPublicTemples(
+			new TempleSearchRequest(null, null, TempleSort.NAME_DESC), new CursorQuery(cursor, 20)))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException)e).getErrorCode())
+			.isEqualTo(CommonErrorCode.INVALID_REQUEST);
 	}
 
 	private static Temple temple(String approvalRequestUuid) {
