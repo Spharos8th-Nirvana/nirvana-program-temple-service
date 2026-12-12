@@ -27,8 +27,8 @@ import com.nirvana.internalauth.AccountType;
 import com.nirvana.internalauth.InternalAuthFilter;
 import com.nirvana.programtemple.common.auth.InternalAuthTestSupport;
 import com.nirvana.programtemple.common.exception.GlobalExceptionHandler;
-import com.nirvana.programtemple.common.request.PageQuery;
-import com.nirvana.programtemple.common.response.PageResponse;
+import com.nirvana.programtemple.common.request.CursorQuery;
+import com.nirvana.programtemple.common.response.CursorResponse;
 import com.nirvana.programtemple.temple.dto.request.TempleSearchRequest;
 import com.nirvana.programtemple.temple.service.TempleCommandService;
 import com.nirvana.programtemple.temple.service.TempleQueryService;
@@ -143,30 +143,32 @@ class TempleControllerWebTest {
 
 	@Test
 	void listTemples_asLoggedInUser_returns200() throws Exception {
-		given(queryService.listPublicTemples(any(), any())).willReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+		given(queryService.listPublicTemples(any(), any())).willReturn(CursorResponse.last(List.of()));
 
 		mockMvc.perform(get(TEMPLES).with(InternalAuthTestSupport.loginAs(UUID.randomUUID(), AccountType.USER)))
 			.andExpect(status().isOk());
 	}
 
+	// #144: cursor·size 를 받고 응답에 nextCursor·hasNext 를 준다
 	@Test
 	void listTemples_bindsQueryParameters() throws Exception {
-		given(queryService.listPublicTemples(any(), any())).willReturn(new PageResponse<>(List.of(), 2, 5, 0, 0));
+		given(queryService.listPublicTemples(any(), any())).willReturn(CursorResponse.next(List.of(), "next"));
 
-		mockMvc.perform(get(TEMPLES).param("region", "11").param("page", "2").param("size", "5"))
+		mockMvc.perform(get(TEMPLES).param("region", "11").param("cursor", "abc").param("size", "5"))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.data.page").value(2));
+			.andExpect(jsonPath("$.data.nextCursor").value("next"))
+			.andExpect(jsonPath("$.data.hasNext").value(true));
 
 		ArgumentCaptor<TempleSearchRequest> condition = ArgumentCaptor.forClass(TempleSearchRequest.class);
-		ArgumentCaptor<PageQuery> pageQuery = ArgumentCaptor.forClass(PageQuery.class);
-		verify(queryService).listPublicTemples(condition.capture(), pageQuery.capture());
+		ArgumentCaptor<CursorQuery> cursorQuery = ArgumentCaptor.forClass(CursorQuery.class);
+		verify(queryService).listPublicTemples(condition.capture(), cursorQuery.capture());
 		assertThat(condition.getValue().region()).isEqualTo("11");
-		assertThat(pageQuery.getValue()).isEqualTo(new PageQuery(2, 5));
+		assertThat(cursorQuery.getValue()).isEqualTo(new CursorQuery("abc", 5));
 	}
 
 	@Test
 	void listTemples_rejectsTooLargePageSize() throws Exception {
-		mockMvc.perform(get(TEMPLES).param("size", String.valueOf(PageQuery.MAX_SIZE + 1)))
+		mockMvc.perform(get(TEMPLES).param("size", String.valueOf(CursorQuery.MAX_SIZE + 1)))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
 	}

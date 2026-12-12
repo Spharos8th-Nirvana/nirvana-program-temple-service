@@ -1,19 +1,26 @@
 package com.nirvana.programtemple.temple.service;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
 import com.nirvana.programtemple.common.authorization.OperatorPermissionChecker;
+import com.nirvana.programtemple.common.request.CursorQuery;
+import com.nirvana.programtemple.common.request.CursorWindow;
 import com.nirvana.programtemple.common.request.PageQuery;
+import com.nirvana.programtemple.common.response.CursorResponse;
 import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.temple.config.TempleTransactional;
 import com.nirvana.programtemple.temple.dto.request.AdminTempleSearchRequest;
+import com.nirvana.programtemple.temple.dto.request.TempleCursor;
 import com.nirvana.programtemple.temple.dto.request.TempleSearchRequest;
+import com.nirvana.programtemple.temple.dto.request.TempleSort;
 import com.nirvana.programtemple.temple.dto.response.MyTempleBusinessResponse;
 import com.nirvana.programtemple.temple.dto.response.MyTempleResponse;
 import com.nirvana.programtemple.temple.dto.response.TempleDetailResponse;
@@ -45,10 +52,28 @@ public class TempleQueryService {
 		return toDetail(templeReader.getPublicTemple(templeUuid));
 	}
 
-	public PageResponse<TempleSummaryResponse> listPublicTemples(TempleSearchRequest condition, PageQuery pageQuery) {
-		return toSummaryPage(
-			templeRepository.searchTemples(condition.region(), condition.keywordPattern(), TempleStatus.PUBLIC_STATUSES,
-				pageQuery.toPageable(condition.sort().getSort())));
+	// 무한 스크롤 목록 (#144). 마지막으로 준 사찰 다음부터 읽고, 전체 건수는 세지 않는다
+	public CursorResponse<TempleSummaryResponse> listPublicTemples(TempleSearchRequest condition,
+		CursorQuery cursorQuery) {
+		TempleSort sort = condition.sort();
+		TempleCursor cursor = TempleCursor.decode(cursorQuery.cursor(), sort);
+		CursorWindow window = CursorWindow.of(cursor == null ? 0 : cursor.served(), cursorQuery.size());
+		if (window.exhausted()) {
+			return CursorResponse.last(List.of());
+		}
+		// 다음 묶음이 있는지 알려고 한 건 더 읽는다
+		List<Temple> fetched = templeRepository.searchTemplesAfter(condition.region(), condition.keywordPattern(),
+			TempleStatus.PUBLIC_STATUSES, cursor == null ? null : cursor.lastName(),
+			cursor == null ? null : cursor.lastId(), sort.nameDescending(),
+			PageRequest.of(0, window.fetchSize(), sort.getSort()));
+		List<Temple> temples = window.trim(fetched);
+		List<TempleSummaryResponse> content = toSummaries(temples);
+		if (!window.hasNext(fetched.size())) {
+			return CursorResponse.last(content);
+		}
+		Temple last = temples.getLast();
+		return CursorResponse.next(content,
+			new TempleCursor(sort, last.getName(), last.getId(), window.nextServed()).encode());
 	}
 
 	public TempleDetailResponse getTemple(UUID templeUuid) {
@@ -87,5 +112,12 @@ public class TempleQueryService {
 	private PageResponse<TempleSummaryResponse> toSummaryPage(Page<Temple> temples) {
 		Map<Long, String> thumbnailUrls = imageReader.thumbnailUrlsOf(temples.getContent());
 		return PageResponse.of(temples, temple -> TempleSummaryResponse.from(temple, thumbnailUrls.get(temple.getId())));
+	}
+
+	private List<TempleSummaryResponse> toSummaries(List<Temple> temples) {
+		Map<Long, String> thumbnailUrls = imageReader.thumbnailUrlsOf(temples);
+		return temples.stream()
+			.map(temple -> TempleSummaryResponse.from(temple, thumbnailUrls.get(temple.getId())))
+			.toList();
 	}
 }

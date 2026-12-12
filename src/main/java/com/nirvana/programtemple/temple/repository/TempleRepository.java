@@ -34,6 +34,22 @@ public interface TempleRepository extends JpaRepository<Temple, Long> {
 	Page<Temple> searchTemples(@Param("region") String region, @Param("keywordPattern") String keywordPattern,
 		@Param("statuses") Collection<TempleStatus> statuses, Pageable pageable);
 
+	// 사용자 무한 스크롤 목록 (#144). 커서(마지막 사찰의 이름·id) 다음부터 pageable 의 건수만 읽는다
+	// 정렬은 사찰명(오름·내림) + id 오름차순. 반환이 List 라 전체 건수(count) 쿼리를 하지 않는다
+	// cursorName 이 null 이면 처음부터
+	@Query("""
+		SELECT t FROM Temple t
+		WHERE (:region IS NULL OR t.region = :region)
+		  AND (:keywordPattern IS NULL OR t.name LIKE :keywordPattern ESCAPE '!')
+		  AND t.status IN :statuses
+		  AND (:cursorName IS NULL
+		    OR (:nameDescending = false AND (t.name > :cursorName OR (t.name = :cursorName AND t.id > :cursorId)))
+		    OR (:nameDescending = true AND (t.name < :cursorName OR (t.name = :cursorName AND t.id > :cursorId))))
+		""")
+	List<Temple> searchTemplesAfter(@Param("region") String region, @Param("keywordPattern") String keywordPattern,
+		@Param("statuses") Collection<TempleStatus> statuses, @Param("cursorName") String cursorName,
+		@Param("cursorId") Long cursorId, @Param("nameDescending") boolean nameDescending, Pageable pageable);
+
 	List<Temple> findAllByUuidIn(Collection<String> uuids);
 
 	// 프로그램 검색용: 사찰명·지역 조건에 맞는 사찰 UUID (상태 무관. 판매 여부는 프로그램 쪽 조건으로 거른다)

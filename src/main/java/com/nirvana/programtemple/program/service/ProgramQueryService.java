@@ -4,6 +4,7 @@ import static com.nirvana.programtemple.program.repository.ProgramSpecifications
 import static com.nirvana.programtemple.program.repository.ProgramSpecifications.adminSuspendedEquals;
 import static com.nirvana.programtemple.program.repository.ProgramSpecifications.categoryEquals;
 import static com.nirvana.programtemple.program.repository.ProgramSpecifications.hasActiveScheduleOn;
+import static com.nirvana.programtemple.program.repository.ProgramSpecifications.idLessThan;
 import static com.nirvana.programtemple.program.repository.ProgramSpecifications.keywordMatches;
 import static com.nirvana.programtemple.program.repository.ProgramSpecifications.languageSupportEquals;
 import static com.nirvana.programtemple.program.repository.ProgramSpecifications.onSale;
@@ -23,7 +24,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.nirvana.programtemple.common.authorization.OperatorAction;
+import com.nirvana.programtemple.common.request.CursorQuery;
+import com.nirvana.programtemple.common.request.CursorWindow;
 import com.nirvana.programtemple.common.request.PageQuery;
+import com.nirvana.programtemple.common.response.CursorResponse;
 import com.nirvana.programtemple.common.response.PageResponse;
 import com.nirvana.programtemple.program.client.TempleBrief;
 import com.nirvana.programtemple.program.client.ActiveCancellationPolicy;
@@ -31,6 +35,7 @@ import com.nirvana.programtemple.program.client.TempleClient;
 import com.nirvana.programtemple.program.config.ProgramTransactional;
 import com.nirvana.programtemple.program.dto.request.AdminProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.request.MyProgramSearchRequest;
+import com.nirvana.programtemple.program.dto.request.ProgramCursor;
 import com.nirvana.programtemple.program.dto.request.ProgramSearchRequest;
 import com.nirvana.programtemple.program.dto.response.ProgramDetailResponse;
 import com.nirvana.programtemple.program.dto.response.ProgramManagementResponse;
@@ -66,8 +71,14 @@ public class ProgramQueryService {
 			programReader.getImages(program), cancellationPolicy);
 	}
 
-	public PageResponse<ProgramSummaryResponse> listOnSalePrograms(ProgramSearchRequest condition,
-		PageQuery pageQuery) {
+	// 무한 스크롤 목록 (#144). 마지막으로 준 프로그램 다음부터 읽고, 전체 건수는 세지 않는다
+	public CursorResponse<ProgramSummaryResponse> listOnSalePrograms(ProgramSearchRequest condition,
+		CursorQuery cursorQuery) {
+		ProgramCursor cursor = ProgramCursor.decode(cursorQuery.cursor());
+		CursorWindow window = CursorWindow.of(cursor == null ? 0 : cursor.served(), cursorQuery.size());
+		if (window.exhausted()) {
+			return CursorResponse.last(List.of());
+		}
 		// 지역은 사찰 데이터라 먼저 사찰 UUID 로 바꾼다. 맞는 사찰이 없으면 결과도 없다
 		List<String> regionTempleUuids = condition.regionCode() == null ? null
 			: templeClient.findTempleUuids(condition.regionCode(), null);
@@ -87,8 +98,18 @@ public class ProgramQueryService {
 			adultPriceBetween(condition.minPrice(), condition.maxPrice()),
 			templeUuidIn(regionTempleUuids),
 			keywordMatches(keywordPattern, keywordTempleUuids),
-			hasActiveScheduleOn(condition.date()));
-		return toSummaryPage(programRepository.findAll(spec, pageQuery.toPageable(LIST_SORT)));
+			hasActiveScheduleOn(condition.date()),
+			idLessThan(cursor == null ? null : cursor.lastId()));
+		// 다음 묶음이 있는지 알려고 한 건 더 읽는다 (count 쿼리 없음)
+		List<Program> fetched = programRepository.findBy(spec,
+			query -> query.sortBy(LIST_SORT).limit(window.fetchSize()).all());
+		List<Program> programs = window.trim(fetched);
+		List<ProgramSummaryResponse> content = toSummaries(programs);
+		if (!window.hasNext(fetched.size())) {
+			return CursorResponse.last(content);
+		}
+		ProgramCursor next = new ProgramCursor(programs.getLast().getId(), window.nextServed());
+		return CursorResponse.next(content, next.encode());
 	}
 
 	public ProgramManagementResponse getProgram(UUID programUuid) {
@@ -133,12 +154,20 @@ public class ProgramQueryService {
 
 	// 한 페이지의 사찰을 한 번에 조회해 붙인다 (프로그램마다 묻지 않는다)
 	private PageResponse<ProgramSummaryResponse> toSummaryPage(Page<Program> page) {
-		Set<String> templeUuids = page.getContent().stream()
+		List<ProgramSummaryResponse> content = toSummaries(page.getContent());
+		return new PageResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements(),
+			page.getTotalPages());
+	}
+
+	private List<ProgramSummaryResponse> toSummaries(List<Program> programs) {
+		Set<String> templeUuids = programs.stream()
 			.map(Program::getTempleUuid)
 			.collect(Collectors.toSet());
 		Map<String, TempleBrief> temples = templeClient.getTempleBriefs(templeUuids);
-		Map<Long, String> thumbnails = programReader.getThumbnailUrls(page.getContent());
-		return PageResponse.of(page, program -> ProgramSummaryResponse.from(program,
-			temples.get(program.getTempleUuid()), thumbnails.get(program.getId())));
+		Map<Long, String> thumbnails = programReader.getThumbnailUrls(programs);
+		return programs.stream()
+			.map(program -> ProgramSummaryResponse.from(program, temples.get(program.getTempleUuid()),
+				thumbnails.get(program.getId())))
+			.toList();
 	}
 }
