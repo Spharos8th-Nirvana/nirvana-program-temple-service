@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples/approval-requests")
 @RequiredArgsConstructor
-public class OperatorBusinessApprovalController {
+public class OperatorBusinessApprovalController implements OperatorBusinessApprovalApi {
 
 	private final BusinessApprovalQueryService queryService;
 

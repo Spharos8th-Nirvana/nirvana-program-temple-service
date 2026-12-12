@@ -27,7 +27,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples")
 @RequiredArgsConstructor
-public class OperatorCancellationPolicyController {
+public class OperatorCancellationPolicyController implements OperatorCancellationPolicyApi {
 
 	private final CancellationPolicyCommandService commandService;
 	private final CancellationPolicyQueryService queryService;

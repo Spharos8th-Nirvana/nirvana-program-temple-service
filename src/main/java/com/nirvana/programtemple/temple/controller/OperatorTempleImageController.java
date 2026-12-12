@@ -26,7 +26,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples")
 @RequiredArgsConstructor
-public class OperatorTempleImageController {
+public class OperatorTempleImageController implements OperatorTempleImageApi {
 
 	private final TempleImageCommandService imageCommandService;
 

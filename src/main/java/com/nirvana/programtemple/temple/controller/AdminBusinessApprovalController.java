@@ -31,7 +31,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/admin/temples/approval-requests")
 @RequiredArgsConstructor
-public class AdminBusinessApprovalController {
+public class AdminBusinessApprovalController implements AdminBusinessApprovalApi {
 
 	private final BusinessApprovalCommandService commandService;
 	private final BusinessApprovalQueryService queryService;

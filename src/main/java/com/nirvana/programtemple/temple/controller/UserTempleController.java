@@ -25,7 +25,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples")
 @RequiredArgsConstructor
-public class UserTempleController {
+public class UserTempleController implements UserTempleApi {
 
 	private final TempleQueryService templeQueryService;
 
