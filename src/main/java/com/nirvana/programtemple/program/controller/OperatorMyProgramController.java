@@ -32,7 +32,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/temples/me/programs")
 @RequiredArgsConstructor
-public class OperatorMyProgramController {
+public class OperatorMyProgramController implements OperatorMyProgramApi {
 
 	private final ProgramQueryService programQueryService;
 	private final ProgramScheduleQueryService scheduleQueryService;

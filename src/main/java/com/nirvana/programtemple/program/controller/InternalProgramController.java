@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/internal/v1")
 @RequiredArgsConstructor
-public class InternalProgramController {
+public class InternalProgramController implements InternalProgramApi {
 
 	private final ProgramInternalService internalService;
 

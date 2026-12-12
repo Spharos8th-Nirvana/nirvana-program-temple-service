@@ -33,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/admin/programs")
 @RequiredArgsConstructor
-public class AdminProgramController {
+public class AdminProgramController implements AdminProgramApi {
 
 	private final ProgramQueryService programQueryService;
 	private final AdminProgramCommandService adminProgramCommandService;
